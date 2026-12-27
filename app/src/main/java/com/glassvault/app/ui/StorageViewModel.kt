@@ -1,0 +1,269 @@
+package com.glassvault.app.ui
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.glassvault.app.data.StorageRepository
+import com.glassvault.app.model.AppSettings
+import com.glassvault.app.model.CategorySummary
+import com.glassvault.app.model.FileCategory
+import com.glassvault.app.model.FolderSummary
+import com.glassvault.app.model.JunkScanResult
+import com.glassvault.app.model.SortOrder
+import com.glassvault.app.model.StorageStats
+import com.glassvault.app.model.VaultFile
+import com.glassvault.app.util.formatBytes
+import com.glassvault.app.util.hasStoragePermission
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class VaultUiState(
+    val hasPermission: Boolean = false,
+    val storageStats: StorageStats = StorageStats(),
+    val quickFolders: List<FolderSummary> = emptyList(),
+    val recentFiles: List<VaultFile> = emptyList(),
+    val categories: List<CategorySummary> = emptyList(),
+    val categorizedFiles: Map<FileCategory, List<VaultFile>> = emptyMap(),
+    val allIndexedFiles: List<VaultFile> = emptyList(),
+    val currentDirectory: String = StorageRepository.rootStoragePath(),
+    val directoryFiles: List<VaultFile> = emptyList(),
+    val selectedCategoryFilter: FileCategory? = null,
+    val searchQuery: String = "",
+    val sortOrder: SortOrder = SortOrder.DATE_DESC,
+    val isGridView: Boolean = false,
+    val isScanning: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val junkScanResult: JunkScanResult? = null,
+    val isScanningJunk: Boolean = false,
+    val showJunkSheet: Boolean = false,
+    val settings: AppSettings = AppSettings(),
+    val snackbarMessage: String? = null
+)
+
+class StorageViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = application.getSharedPreferences("glassvault_prefs", Context.MODE_PRIVATE)
+    private val _uiState = MutableStateFlow(
+        VaultUiState(
+            hasPermission = hasStoragePermission(application),
+            settings = AppSettings(
+                showHiddenFiles = prefs.getBoolean("show_hidden", false),
+                enhancedGlassBlur = prefs.getBoolean(
+                    "enhanced_blur",
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                )
+            )
+        )
+    )
+    val uiState: StateFlow<VaultUiState> = _uiState.asStateFlow()
+
+    init {
+        if (_uiState.value.hasPermission) {
+            refreshAll()
+        }
+    }
+
+    fun recheckPermission() {
+        val granted = hasStoragePermission(getApplication())
+        val wasGranted = _uiState.value.hasPermission
+        _uiState.update { it.copy(hasPermission = granted) }
+        if (granted && !wasGranted) {
+            refreshAll()
+        } else if (granted && _uiState.value.allIndexedFiles.isEmpty()) {
+            refreshAll()
+        }
+    }
+
+    fun refreshAll(pullToRefresh: Boolean = false) {
+        if (!hasStoragePermission(getApplication())) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isScanning = !pullToRefresh && it.allIndexedFiles.isEmpty(),
+                    isRefreshing = pullToRefresh
+                )
+            }
+            val showHidden = _uiState.value.settings.showHiddenFiles
+            val snapshot = StorageRepository.scanFullSnapshot(getApplication(), showHidden)
+            val currentDir = _uiState.value.currentDirectory
+            val dirEntries = StorageRepository.listDirectory(
+                path = currentDir,
+                showHidden = showHidden,
+                sortOrder = _uiState.value.sortOrder,
+                query = _uiState.value.searchQuery
+            )
+            _uiState.update {
+                it.copy(
+                    storageStats = snapshot.stats,
+                    quickFolders = snapshot.quickFolders,
+                    recentFiles = snapshot.recentFiles,
+                    categories = snapshot.categories,
+                    categorizedFiles = snapshot.categorizedFiles,
+                    allIndexedFiles = snapshot.allIndexedFiles,
+                    directoryFiles = dirEntries,
+                    isScanning = false,
+                    isRefreshing = false
+                )
+            }
+        }
+    }
+
+    fun navigateToDirectory(path: String) {
+        _uiState.update { it.copy(currentDirectory = path, selectedCategoryFilter = null) }
+        reloadCurrentDirectory()
+    }
+
+    fun navigateUpDirectory(): Boolean {
+        val root = StorageRepository.rootStoragePath()
+        val current = _uiState.value.currentDirectory
+        if (current == root) return false
+        val parent = java.io.File(current).parent ?: return false
+        val next = if (parent.length < root.length) root else parent
+        navigateToDirectory(next)
+        return true
+    }
+
+    fun openCategoryFilter(category: FileCategory) {
+        _uiState.update { it.copy(selectedCategoryFilter = category) }
+    }
+
+    fun clearCategoryFilter() {
+        _uiState.update { it.copy(selectedCategoryFilter = null) }
+        reloadCurrentDirectory()
+    }
+
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        reloadCurrentDirectory()
+    }
+
+    fun setSortOrder(order: SortOrder) {
+        _uiState.update { it.copy(sortOrder = order) }
+        reloadCurrentDirectory()
+    }
+
+    fun toggleGridView() {
+        _uiState.update { it.copy(isGridView = !it.isGridView) }
+    }
+
+    private fun reloadCurrentDirectory() {
+        if (!hasStoragePermission(getApplication())) return
+        viewModelScope.launch {
+            val state = _uiState.value
+            val entries = StorageRepository.listDirectory(
+                path = state.currentDirectory,
+                showHidden = state.settings.showHiddenFiles,
+                sortOrder = state.sortOrder,
+                query = state.searchQuery
+            )
+            _uiState.update { it.copy(directoryFiles = entries) }
+        }
+    }
+
+    fun scanForJunk() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isScanningJunk = true, showJunkSheet = true) }
+            val result = StorageRepository.scanJunk(getApplication())
+            _uiState.update { it.copy(junkScanResult = result, isScanningJunk = false) }
+        }
+    }
+
+    fun confirmCleanJunk() {
+        val result = _uiState.value.junkScanResult ?: return
+        viewModelScope.launch {
+            val (deletedCount, freedBytes) = StorageRepository.cleanJunk(result)
+            _uiState.update {
+                it.copy(
+                    showJunkSheet = false,
+                    junkScanResult = null,
+                    snackbarMessage = if (deletedCount > 0) {
+                        "Cleaned $deletedCount items (${formatBytes(freedBytes)} freed)"
+                    } else {
+                        "No junk items removed"
+                    }
+                )
+            }
+            refreshAll()
+        }
+    }
+
+    fun dismissJunkSheet() {
+        _uiState.update { it.copy(showJunkSheet = false) }
+    }
+
+    fun createFolder(name: String, parentPath: String = _uiState.value.currentDirectory) {
+        viewModelScope.launch {
+            val res = StorageRepository.createFolder(parentPath, name)
+            res.onSuccess { created ->
+                _uiState.update { it.copy(snackbarMessage = "Created folder \"${created.name}\"") }
+                refreshAll()
+            }.onFailure { err ->
+                _uiState.update { it.copy(snackbarMessage = err.message ?: "Could not create folder") }
+            }
+        }
+    }
+
+    fun renameFile(file: VaultFile, newName: String) {
+        viewModelScope.launch {
+            StorageRepository.renameFile(file, newName)
+                .onSuccess {
+                    _uiState.update { it.copy(snackbarMessage = "Renamed to \"$newName\"") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(snackbarMessage = err.message ?: "Rename failed") }
+                }
+        }
+    }
+
+    fun deleteFile(file: VaultFile) {
+        viewModelScope.launch {
+            StorageRepository.deleteFile(file)
+                .onSuccess {
+                    _uiState.update { it.copy(snackbarMessage = "Deleted \"${file.name}\"") }
+                    refreshAll()
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(snackbarMessage = err.message ?: "Delete failed") }
+                }
+        }
+    }
+
+    fun openFileExternally(file: VaultFile) {
+        StorageRepository.openFileExternally(getApplication(), file)
+            .onFailure { err ->
+                _uiState.update { it.copy(snackbarMessage = err.message ?: "Unable to open file") }
+            }
+    }
+
+    fun shareFile(file: VaultFile) {
+        StorageRepository.shareFile(getApplication(), file)
+            .onFailure { err ->
+                _uiState.update { it.copy(snackbarMessage = err.message ?: "Unable to share file") }
+            }
+    }
+
+    fun setShowHiddenFiles(enabled: Boolean) {
+        prefs.edit().putBoolean("show_hidden", enabled).apply()
+        _uiState.update { it.copy(settings = it.settings.copy(showHiddenFiles = enabled)) }
+        refreshAll()
+    }
+
+    fun setEnhancedGlassBlur(enabled: Boolean) {
+        prefs.edit().putBoolean("enhanced_blur", enabled).apply()
+        _uiState.update { it.copy(settings = it.settings.copy(enhancedGlassBlur = enabled)) }
+    }
+
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(snackbarMessage = message) }
+    }
+
+    fun consumeSnackbar() {
+        _uiState.update { it.copy(snackbarMessage = null) }
+    }
+}
