@@ -2,6 +2,9 @@ package com.glassvault.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,10 +56,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,7 +109,56 @@ fun FoldersScreen(
     val reducedMotion = LocalReducedMotion.current
     val rootPath = remember { StorageRepository.rootStoragePath() }
     val breadcrumbState = rememberLazyListState()
+    val fileListState = rememberLazyListState()
+    val fileGridState = rememberLazyGridState()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    // Collapsible search header on scroll using NestedScrollConnection + derivedStateOf
+    var scrolledDown by remember { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
+    val isAtTop by remember(state.isGridView) {
+        derivedStateOf {
+            if (state.isGridView) {
+                fileGridState.firstVisibleItemIndex == 0 && fileGridState.firstVisibleItemScrollOffset < 8
+            } else {
+                fileListState.firstVisibleItemIndex == 0 && fileListState.firstVisibleItemScrollOffset < 8
+            }
+        }
+    }
+    val showSearch by remember(state.searchQuery) {
+        derivedStateOf { isAtTop || !scrolledDown || state.searchQuery.isNotBlank() || searchFocused }
+    }
+
+    val searchNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (available.y < -8f && !scrolledDown) {
+                        scrolledDown = true
+                    } else if (available.y > 8f && scrolledDown) {
+                        scrolledDown = false
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val searchHeight by animateDpAsState(
+        targetValue = if (showSearch) 62.dp else 0.dp,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidSpec(),
+        label = "foldersSearchCollapseHeight"
+    )
+    val searchAlpha by animateFloatAsState(
+        targetValue = if (showSearch) 1f else 0f,
+        animationSpec = tween(durationMillis = if (showSearch) 180 else 130),
+        label = "foldersSearchCollapseAlpha"
+    )
+    val searchSlideProgress by animateFloatAsState(
+        targetValue = if (showSearch) 0f else -1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
+        label = "foldersSearchSlide"
+    )
 
     BackHandler(
         enabled = state.selectedCategoryFilter != null || state.currentDirectory != rootPath
@@ -149,11 +211,16 @@ fun FoldersScreen(
         }
     }
 
+    LaunchedEffect(state.currentDirectory, state.selectedCategoryFilter) {
+        scrolledDown = false
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .padding(top = 12.dp)
+            .nestedScroll(searchNestedScroll)
     ) {
         // Header Row
         Row(
@@ -208,17 +275,33 @@ fun FoldersScreen(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
 
-        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-            GlassSearchBar(
-                query = state.searchQuery,
-                onQueryChange = onSearchChange,
-                placeholder = "Filter current view..."
-            )
+        // Collapsible Search Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(searchHeight)
+                .padding(horizontal = 20.dp)
+                .graphicsLayer {
+                    alpha = searchAlpha
+                    if (!reducedMotion) {
+                        translationY = searchSlideProgress * 22.dp.toPx()
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (searchHeight > 2.dp) {
+                GlassSearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchChange,
+                    placeholder = "Filter current view...",
+                    onFocusChange = { searchFocused = it }
+                )
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
 
         if (state.selectedCategoryFilter != null) {
             Row(
@@ -370,6 +453,7 @@ fun FoldersScreen(
                 ) { isGrid ->
                     if (isGrid) {
                         LazyVerticalGrid(
+                            state = fileGridState,
                             columns = GridCells.Fixed(2),
                             contentPadding = PaddingValues(
                                 start = 20.dp,
@@ -403,6 +487,7 @@ fun FoldersScreen(
                         }
                     } else {
                         LazyColumn(
+                            state = fileListState,
                             contentPadding = PaddingValues(
                                 start = 20.dp,
                                 end = 20.dp,

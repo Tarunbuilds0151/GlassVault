@@ -32,6 +32,8 @@ data class VaultUiState(
     val quickFolders: List<FolderSummary> = emptyList(),
     val recentFiles: List<VaultFile> = emptyList(),
     val categories: List<CategorySummary> = emptyList(),
+    val cleanCategoryBytes: Map<FileCategory, Long> = emptyMap(),
+    val usedPercent: Int = 0,
     val categorizedFiles: Map<FileCategory, List<VaultFile>> = emptyMap(),
     val allIndexedFiles: List<VaultFile> = emptyList(),
     val currentDirectory: String = StorageRepository.rootStoragePath(),
@@ -101,6 +103,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
             }
             val showHidden = _uiState.value.settings.showHiddenFiles
             val snapshot = StorageRepository.scanFullSnapshot(getApplication(), showHidden)
+            val precomputedBytes = snapshot.categories.associate { it.category to it.totalBytes }
+            val precomputedPct = (snapshot.stats.usedFraction * 100f).toInt().coerceIn(0, 100)
             val currentDir = _uiState.value.currentDirectory
             val dirEntries = StorageRepository.listDirectory(
                 path = currentDir,
@@ -114,6 +118,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                     quickFolders = snapshot.quickFolders,
                     recentFiles = snapshot.recentFiles,
                     categories = snapshot.categories,
+                    cleanCategoryBytes = precomputedBytes,
+                    usedPercent = precomputedPct,
                     categorizedFiles = snapshot.categorizedFiles,
                     allIndexedFiles = snapshot.allIndexedFiles,
                     directoryFiles = dirEntries,

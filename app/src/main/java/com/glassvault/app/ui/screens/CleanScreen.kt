@@ -4,7 +4,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,7 +91,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glassvault.app.model.FileCategory
-import com.glassvault.app.model.StorageStats
 import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.GlassCircleButton
@@ -99,7 +105,9 @@ import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private sealed interface CleanPillState {
     data object Idle : CleanPillState
@@ -113,6 +121,11 @@ private data class StorageLayerSpec(
     val color: Color,
     val icon: ImageVector,
     val bytes: Long
+)
+
+private val SloshSpring = spring<Float>(
+    dampingRatio = 0.56f,
+    stiffness = 220f
 )
 
 @Composable
@@ -150,7 +163,9 @@ fun CleanScreen(
     }
 
     val morphAnim = remember { Animatable(0f) }
-    val fillAnim = remember { Animatable(0f) }
+    val fillAnim = remember { Animatable(state.storageStats.usedFraction.coerceIn(0.04f, 0.96f)) }
+    var sloshBoostTarget by remember { mutableFloatStateOf(0f) }
+    var sloshTiltTarget by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(state.storageStats.usedFraction, reducedMotion) {
         val target = state.storageStats.usedFraction.coerceIn(0.04f, 0.96f)
@@ -161,21 +176,32 @@ fun CleanScreen(
         }
     }
 
-    val byCat = remember(state.categories) { state.categories.associateBy { it.category } }
+    // Decay slosh energy smoothly back to calm breathing ripple
+    LaunchedEffect(sloshBoostTarget) {
+        if (sloshBoostTarget > 0.05f) {
+            delay(180L)
+            sloshBoostTarget = 0f
+            sloshTiltTarget = 0f
+        }
+    }
 
-    val binLayers = remember(byCat) {
+    // Read precomputed category byte map from shared ViewModel StateFlow (zero disk scan on entry)
+    val cachedBytes = state.cleanCategoryBytes
+    val binLayers = remember(cachedBytes) {
         listOf(
-            StorageLayerSpec(FileCategory.PHOTOS, "Photos", VaultColors.CatPhotos, Icons.Rounded.PhotoLibrary, byCat[FileCategory.PHOTOS]?.totalBytes ?: 0L),
-            StorageLayerSpec(FileCategory.AUDIO, "Audio / Other", VaultColors.CatAudio, Icons.Rounded.MusicNote, byCat[FileCategory.AUDIO]?.totalBytes ?: 0L),
-            StorageLayerSpec(FileCategory.VIDEOS, "Videos", VaultColors.CatVideos, Icons.Rounded.Movie, byCat[FileCategory.VIDEOS]?.totalBytes ?: 0L),
-            StorageLayerSpec(FileCategory.DOCUMENTS, "Documents", VaultColors.CatDocuments, Icons.Rounded.Description, byCat[FileCategory.DOCUMENTS]?.totalBytes ?: 0L),
-            StorageLayerSpec(FileCategory.APKS_OTHER, "Cache", VaultColors.CatCache, Icons.Rounded.Cached, byCat[FileCategory.APKS_OTHER]?.totalBytes ?: 0L)
+            StorageLayerSpec(FileCategory.PHOTOS, "Photos", VaultColors.CatPhotos, Icons.Rounded.PhotoLibrary, cachedBytes[FileCategory.PHOTOS] ?: 0L),
+            StorageLayerSpec(FileCategory.AUDIO, "Audio / Other", VaultColors.CatAudio, Icons.Rounded.MusicNote, cachedBytes[FileCategory.AUDIO] ?: 0L),
+            StorageLayerSpec(FileCategory.VIDEOS, "Videos", VaultColors.CatVideos, Icons.Rounded.Movie, cachedBytes[FileCategory.VIDEOS] ?: 0L),
+            StorageLayerSpec(FileCategory.DOCUMENTS, "Documents", VaultColors.CatDocuments, Icons.Rounded.Description, cachedBytes[FileCategory.DOCUMENTS] ?: 0L),
+            StorageLayerSpec(FileCategory.APKS_OTHER, "Cache", VaultColors.CatCache, Icons.Rounded.Cached, cachedBytes[FileCategory.APKS_OTHER] ?: 0L)
         )
     }
 
     val cardRows = remember(binLayers) {
         listOf(binLayers[0], binLayers[2], binLayers[3], binLayers[1], binLayers[4])
     }
+
+    val usedPercent = state.usedPercent
 
     Box(
         modifier = Modifier
@@ -239,18 +265,22 @@ fun CleanScreen(
                 }
             }
 
-            // 2. Interactive 3D Glass Storage Bin <-> Ring Chart Morph
+            // 2. Interactive 3D Fluid Water Storage Bin <-> Ring Chart Morph
             item(key = "hero_bin_chart", contentType = "hero") {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     StorageBinChartHero(
-                        stats = state.storageStats,
+                        usedPct = usedPercent,
                         layers = binLayers,
                         fillFraction = fillAnim.value,
                         morphProgress = morphAnim.value,
-                        onDragProgress = { rawTarget ->
+                        sloshBoostTarget = sloshBoostTarget,
+                        sloshTiltTarget = sloshTiltTarget,
+                        onDragProgress = { rawTarget, deltaY ->
+                            sloshBoostTarget = 1f
+                            sloshTiltTarget = (-deltaY * 0.45f).coerceIn(-10f, 10f)
                             scope.launch {
                                 val mapped = when {
                                     rawTarget < 0f -> rubberBandOffset(rawTarget, dimension = 0.35f)
@@ -261,6 +291,8 @@ fun CleanScreen(
                             }
                         },
                         onDragRelease = { velocityY ->
+                            sloshBoostTarget = 0.85f
+                            sloshTiltTarget = (velocityY / 260f).coerceIn(-9f, 9f)
                             scope.launch {
                                 val cur = morphAnim.value
                                 val snapToChart = cur > 0.45f || velocityY < -550f
@@ -279,6 +311,8 @@ fun CleanScreen(
                     BinChartSegmentedToggle(
                         morphProgress = morphAnim.value,
                         onSelectChart = { toChart ->
+                            sloshBoostTarget = 1f
+                            sloshTiltTarget = if (toChart) -6f else 6f
                             scope.launch {
                                 val target = if (toChart) 1f else 0f
                                 if (reducedMotion) morphAnim.snapTo(target)
@@ -305,7 +339,7 @@ fun CleanScreen(
                             .fillMaxWidth()
                             .staggeredGlassReveal(index = 1)
                             .shadow(
-                                elevation = if (palette.isDark) 10.dp else 10.dp,
+                                elevation = 10.dp,
                                 shape = cardShape,
                                 ambientColor = palette.ambientShadow,
                                 spotColor = palette.ambientShadow
@@ -350,29 +384,74 @@ fun CleanScreen(
 
 @Composable
 private fun StorageBinChartHero(
-    stats: StorageStats,
+    usedPct: Int,
     layers: List<StorageLayerSpec>,
     fillFraction: Float,
     morphProgress: Float,
-    onDragProgress: (Float) -> Unit,
+    sloshBoostTarget: Float,
+    sloshTiltTarget: Float,
+    onDragProgress: (Float, Float) -> Unit,
     onDragRelease: (Float) -> Unit
 ) {
     val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
-    val usedPct = (stats.usedFraction * 100f).roundToInt().coerceIn(0, 100)
 
     val binAlpha = (1f - morphProgress * 1.45f).coerceIn(0f, 1f)
     val binScale = 1f - 0.14f * morphProgress.coerceIn(0f, 1f)
     val chartAlpha = ((morphProgress - 0.22f) / 0.78f).coerceIn(0f, 1f)
     val chartScale = 0.84f + 0.16f * morphProgress.coerceIn(0f, 1f)
 
-    var dragAccumulatedProgress by remember { mutableFloatStateOf(morphProgress) }
-    val cupPath = remember { Path() }
-
-    val totalLayerBytes = remember(layers) {
-        layers.sumOf { it.bytes }.coerceAtLeast(1L)
+    // Smooth wave physics (zero allocations inside draw loop)
+    val wavePhase = if (reducedMotion) {
+        0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "waterWavePhase")
+        val phase by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "phaseRad"
+        )
+        phase
     }
+
+    val sloshAmpBoost by animateFloatAsState(
+        targetValue = if (reducedMotion) 0f else sloshBoostTarget,
+        animationSpec = if (reducedMotion) snap() else SloshSpring,
+        label = "waveSloshAmp"
+    )
+    val sloshTilt by animateFloatAsState(
+        targetValue = if (reducedMotion) 0f else sloshTiltTarget,
+        animationSpec = if (reducedMotion) snap() else SloshSpring,
+        label = "waveSloshTilt"
+    )
+
+    // Pre-allocated Path & Stroke objects (zero allocations per frame)
+    val cupPath = remember { Path() }
+    val frontWavePath = remember { Path() }
+    val backWavePath = remember { Path() }
+    val cupStroke = remember(density) { Stroke(width = with(density) { 1.6.dp.toPx() }) }
+    val ringStroke = remember(density) { Stroke(width = with(density) { 22.dp.toPx() }, cap = StrokeCap.Round) }
+
+    val activeLayers = remember(layers) {
+        layers.filter { it.bytes > 0L }.ifEmpty { layers }
+    }
+    val layerRatios = remember(activeLayers) {
+        val activeTotal = activeLayers.sumOf { it.bytes }.coerceAtLeast(1L)
+        val raw = activeLayers.map { spec ->
+            if (spec.bytes > 0L) (spec.bytes.toFloat() / activeTotal.toFloat()).coerceAtLeast(0.08f)
+            else 1f / activeLayers.size
+        }
+        val norm = raw.sum().coerceAtLeast(0.001f)
+        raw.map { it / norm }
+    }
+    val topWaveColor = activeLayers.firstOrNull()?.color ?: VaultColors.CatPhotos
+
+    var dragAccumulatedProgress by remember { mutableFloatStateOf(morphProgress) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -389,7 +468,7 @@ private fun StorageBinChartHero(
                         change.consume()
                         tracker.addPosition(change.uptimeMillis, change.position)
                         dragAccumulatedProgress -= dragAmount / 240f
-                        onDragProgress(dragAccumulatedProgress)
+                        onDragProgress(dragAccumulatedProgress, dragAmount)
                     },
                     onDragCancel = { onDragRelease(0f) },
                     onDragEnd = { onDragRelease(tracker.calculateVelocity().y) }
@@ -407,17 +486,67 @@ private fun StorageBinChartHero(
         val botHalfW = with(density) { 56.dp.toPx() }
         val rimRy = with(density) { 13.dp.toPx() }
 
-        val usableFillHeight = (cupHeight - rimRy * 1.4f) * fillFraction.coerceIn(0.04f, 0.96f)
+        val usableFillHeight = (cupHeight - rimRy * 1.4f) * fillFraction.coerceIn(0.05f, 0.94f)
         val surfaceY = (cupBottomY - usableFillHeight).coerceIn(cupTopY + rimRy, cupBottomY)
 
-        if (binAlpha > 0.01f) {
-            val baseShadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.14f)
-            val interiorTop = if (palette.isDark) Color(0x442B3554) else Color(0xCCFFFFFF)
-            val interiorBottom = if (palette.isDark) Color(0x66151B2E) else Color(0xB8D9E0EE)
-            val rimStroke = if (palette.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.95f)
-            val tickColor = palette.textPrimary.copy(alpha = 0.28f)
-            val dotColor = palette.textPrimary.copy(alpha = 0.50f)
+        // Pre-remembered brushes keyed only on geometry & theme polarity (never recreated at 60fps!)
+        val baseShadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.14f)
+        val interiorTop = if (palette.isDark) Color(0x442B3554) else Color(0xCCFFFFFF)
+        val interiorBottom = if (palette.isDark) Color(0x66151B2E) else Color(0xB8D9E0EE)
+        val rimStrokeColor = if (palette.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.96f)
+        val tickColor = palette.textPrimary.copy(alpha = 0.28f)
+        val dotColor = palette.textPrimary.copy(alpha = 0.50f)
 
+        val shadowBrush = remember(cupCenterX, cupBottomY, botHalfW, baseShadowColor) {
+            Brush.radialGradient(
+                colors = listOf(baseShadowColor, Color.Transparent),
+                center = Offset(cupCenterX, cupBottomY + 20f),
+                radius = botHalfW * 1.25f
+            )
+        }
+        val interiorBrush = remember(cupTopY, cupBottomY, interiorTop, interiorBottom) {
+            Brush.verticalGradient(
+                colors = listOf(interiorTop, interiorBottom),
+                startY = cupTopY,
+                endY = cupBottomY
+            )
+        }
+        val leftGlassHighlight = remember(cupCenterX, topHalfW) {
+            Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.08f),
+                    Color.Transparent
+                ),
+                startX = cupCenterX - topHalfW * 0.76f,
+                endX = cupCenterX - topHalfW * 0.36f
+            )
+        }
+        val rightGlassHighlight = remember(cupCenterX, topHalfW) {
+            Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.24f),
+                    Color.Transparent
+                ),
+                startX = cupCenterX + topHalfW * 0.36f,
+                endX = cupCenterX + topHalfW * 0.60f
+            )
+        }
+        val topRimBrush = remember(cupTopY, rimRy, interiorTop) {
+            Brush.verticalGradient(
+                colors = listOf(interiorTop, Color(0x44DCE2EE)),
+                startY = cupTopY,
+                endY = cupTopY + rimRy * 2f
+            )
+        }
+
+        val leftX = cupCenterX - topHalfW - 6f
+        val rightX = cupCenterX + topHalfW + 6f
+        val spanW = rightX - leftX
+
+        if (binAlpha > 0.01f) {
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -437,119 +566,114 @@ private fun StorageBinChartHero(
                 cupPath.lineTo(cupCenterX + topHalfW, cupTopY + rimRy)
                 cupPath.close()
 
+                // Ambient base shadow
                 drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(baseShadowColor, Color.Transparent),
-                        center = Offset(cupCenterX, cupBottomY + 8.dp.toPx()),
-                        radius = botHalfW * 1.25f
-                    ),
-                    topLeft = Offset(cupCenterX - botHalfW * 1.15f, cupBottomY - 2.dp.toPx()),
+                    brush = shadowBrush,
+                    topLeft = Offset(cupCenterX - botHalfW * 1.15f, cupBottomY - 4f),
                     size = Size(botHalfW * 2.3f, 20.dp.toPx())
                 )
 
-                drawPath(
-                    path = cupPath,
-                    brush = Brush.verticalGradient(listOf(interiorTop, interiorBottom))
-                )
+                // Frosted interior glass back
+                drawPath(path = cupPath, brush = interiorBrush)
+
+                // Build living dual phase-shifted sine-wave crests inside reused Path objects
+                val baseAmp = if (reducedMotion) 0f else (3.6.dp.toPx() + sloshAmpBoost * 6.5.dp.toPx())
+                val steps = 20
+                val stepW = spanW / steps
+                val tiltPx = sloshTilt
+
+                // Back wave (phase-shifted, slightly deeper/darker crest)
+                backWavePath.reset()
+                for (i in 0..steps) {
+                    val t = i.toFloat() / steps
+                    val x = leftX + i * stepW
+                    val tiltOffset = (t - 0.5f) * -tiltPx * 1.1f
+                    val waveY = surfaceY - 1.5.dp.toPx() + tiltOffset +
+                        sin((t * 2.0 * PI) + wavePhase + 1.85).toFloat() * (baseAmp * 0.85f)
+                    if (i == 0) backWavePath.moveTo(x, waveY) else backWavePath.lineTo(x, waveY)
+                }
+                backWavePath.lineTo(rightX, cupBottomY + rimRy * 2f)
+                backWavePath.lineTo(leftX, cupBottomY + rimRy * 2f)
+                backWavePath.close()
+
+                // Front wave (bright translucent crest)
+                frontWavePath.reset()
+                for (i in 0..steps) {
+                    val t = i.toFloat() / steps
+                    val x = leftX + i * stepW
+                    val tiltOffset = (t - 0.5f) * tiltPx
+                    val waveY = surfaceY + tiltOffset +
+                        sin((t * 2.0 * PI) + wavePhase).toFloat() * baseAmp
+                    if (i == 0) frontWavePath.moveTo(x, waveY) else frontWavePath.lineTo(x, waveY)
+                }
+                frontWavePath.lineTo(rightX, cupBottomY + rimRy * 2f)
+                frontWavePath.lineTo(leftX, cupBottomY + rimRy * 2f)
+                frontWavePath.close()
 
                 clipPath(cupPath) {
-                    val activeLayers = layers.filter { it.bytes > 0L }.ifEmpty { layers }
-                    val activeTotal = activeLayers.sumOf { it.bytes }.coerceAtLeast(1L)
-                    var curTop = surfaceY
-                    val totalNorm = activeLayers.sumOf {
-                        if (it.bytes > 0L) (it.bytes.toDouble() / activeTotal.toDouble()).coerceAtLeast(0.08)
-                        else (1.0 / activeLayers.size)
-                    }.toFloat()
+                    // Darker back wave peeking behind main water crest
+                    drawPath(
+                        path = backWavePath,
+                        color = topWaveColor.copy(alpha = 0.52f)
+                    )
 
-                    activeLayers.forEachIndexed { idx, spec ->
-                        val ratio = if (spec.bytes > 0L) {
-                            (spec.bytes.toFloat() / activeTotal.toFloat()).coerceAtLeast(0.08f)
-                        } else {
-                            1f / activeLayers.size
+                    // Stacked colored liquid layers clipped cleanly inside the animated front wave!
+                    clipPath(frontWavePath) {
+                        var curTop = surfaceY - baseAmp - absTiltBuffer(tiltPx)
+                        val fillTotalHeight = (cupBottomY + rimRy) - curTop
+
+                        activeLayers.forEachIndexed { idx, spec ->
+                            val layerH = fillTotalHeight * layerRatios[idx]
+                            val nextBottom = if (idx == activeLayers.lastIndex) cupBottomY + rimRy * 2f else curTop + layerH
+                            drawRect(
+                                color = spec.color.copy(alpha = if (idx == 0) 0.88f else 0.94f),
+                                topLeft = Offset(leftX, curTop),
+                                size = Size(spanW, (nextBottom - curTop) + 2f)
+                            )
+                            curTop = nextBottom
                         }
-                        val layerH = usableFillHeight * (ratio / totalNorm)
-                        val nextBottom = if (idx == activeLayers.lastIndex) cupBottomY + rimRy else curTop + layerH
-
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    spec.color.copy(alpha = 0.80f),
-                                    spec.color.copy(alpha = 0.96f)
-                                ),
-                                startY = curTop,
-                                endY = nextBottom
-                            ),
-                            topLeft = Offset(cupCenterX - topHalfW - 8f, curTop),
-                            size = Size(topHalfW * 2f + 16f, (nextBottom - curTop) + 2f)
-                        )
-
-                        val progressFromTop = ((curTop - cupTopY) / cupHeight).coerceIn(0f, 1f)
-                        val halfWidthAtY = topHalfW - (topHalfW - botHalfW) * progressFromTop
-                        val meniscusRy = rimRy * 0.55f
-                        drawOval(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (idx == 0) 0.55f else 0.24f),
-                                    spec.color.copy(alpha = 0.65f)
-                                )
-                            ),
-                            topLeft = Offset(cupCenterX - halfWidthAtY, curTop - meniscusRy),
-                            size = Size(halfWidthAtY * 2f, meniscusRy * 2f)
-                        )
-
-                        curTop = nextBottom
                     }
 
-                    // Specular wall reflections
+                    // Bright translucent front crest highlight stroke
+                    drawPath(
+                        path = frontWavePath,
+                        color = Color.White.copy(alpha = 0.62f),
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    // Static specular wall reflections
                     drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.34f),
-                                Color.White.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        ),
-                        topLeft = Offset(cupCenterX - topHalfW * 0.74f, cupTopY),
-                        size = Size(topHalfW * 0.38f, cupHeight)
+                        brush = leftGlassHighlight,
+                        topLeft = Offset(cupCenterX - topHalfW * 0.76f, cupTopY),
+                        size = Size(topHalfW * 0.40f, cupHeight)
                     )
                     drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.22f),
-                                Color.Transparent
-                            )
-                        ),
-                        topLeft = Offset(cupCenterX + topHalfW * 0.38f, cupTopY),
-                        size = Size(topHalfW * 0.22f, cupHeight)
+                        brush = rightGlassHighlight,
+                        topLeft = Offset(cupCenterX + topHalfW * 0.36f, cupTopY),
+                        size = Size(topHalfW * 0.24f, cupHeight)
                     )
                 }
 
-                drawPath(
-                    path = cupPath,
-                    color = rimStroke,
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
+                // Glass cup outer rim & top elliptical opening
+                drawPath(path = cupPath, color = rimStrokeColor, style = cupStroke)
                 drawOval(
-                    brush = Brush.verticalGradient(listOf(interiorTop, Color(0x44DCE2EE))),
+                    brush = topRimBrush,
                     topLeft = Offset(cupCenterX - topHalfW, cupTopY),
                     size = Size(topHalfW * 2f, rimRy * 2f)
                 )
                 drawOval(
-                    color = rimStroke,
+                    color = rimStrokeColor,
                     topLeft = Offset(cupCenterX - topHalfW, cupTopY),
                     size = Size(topHalfW * 2f, rimRy * 2f),
-                    style = Stroke(width = 1.6.dp.toPx())
+                    style = cupStroke
                 )
 
                 val fillRatioY = ((surfaceY - cupTopY) / cupHeight).coerceIn(0f, 1f)
                 val wallRightX = cupCenterX + (topHalfW - (topHalfW - botHalfW) * fillRatioY)
-                val tickEndX = wallRightX + 26.dp.toPx()
                 drawLine(
                     color = tickColor,
                     start = Offset(wallRightX + 4.dp.toPx(), surfaceY),
-                    end = Offset(tickEndX, surfaceY),
+                    end = Offset(wallRightX + 26.dp.toPx(), surfaceY),
                     strokeWidth = 1.4.dp.toPx(),
                     cap = StrokeCap.Round
                 )
@@ -618,8 +742,8 @@ private fun StorageBinChartHero(
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.size(184.dp)) {
-                    val stroke = 22.dp.toPx()
-                    val inset = stroke / 2f + 4.dp.toPx()
+                    val strokePx = ringStroke.width
+                    val inset = strokePx / 2f + 4.dp.toPx()
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     val topLeft = Offset(inset, inset)
 
@@ -630,21 +754,16 @@ private fun StorageBinChartHero(
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                        style = ringStroke
                     )
 
                     val totalSweep = 360f * fillFraction.coerceIn(0.05f, 0.96f)
-                    val activeLayers = layers.filter { it.bytes > 0L }.ifEmpty { layers }
                     val gapDegrees = if (activeLayers.size > 1) 4f else 0f
                     val usableSweep = (totalSweep - gapDegrees * activeLayers.size).coerceAtLeast(10f)
-                    val normSum = activeLayers.sumOf {
-                        (it.bytes.toDouble() / totalLayerBytes.toDouble()).coerceAtLeast(0.04)
-                    }.toFloat()
                     var curAngle = -90f
 
-                    activeLayers.forEach { spec ->
-                        val ratio = (spec.bytes.toFloat() / totalLayerBytes.toFloat()).coerceAtLeast(0.04f)
-                        val segSweep = usableSweep * (ratio / normSum)
+                    activeLayers.forEachIndexed { idx, spec ->
+                        val segSweep = usableSweep * layerRatios[idx]
                         drawArc(
                             color = spec.color,
                             startAngle = curAngle,
@@ -652,7 +771,7 @@ private fun StorageBinChartHero(
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            style = ringStroke
                         )
                         curAngle += segSweep + gapDegrees
                     }
@@ -677,6 +796,8 @@ private fun StorageBinChartHero(
         }
     }
 }
+
+private fun absTiltBuffer(tiltPx: Float): Float = if (tiltPx < 0f) -tiltPx else tiltPx
 
 @Composable
 private fun BinChartSegmentedToggle(

@@ -200,7 +200,8 @@ object StorageRepository {
                     val modifiedMs = file.lastModified().takeIf { it > 0L } ?: (modifiedSec * 1000L)
                     val rawMime = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
                     val mime = rawMime?.takeIf { it.isNotBlank() } ?: resolveMimeType(name)
-                    val id = if (idIdx >= 0) cursor.getLong(idIdx) else path.hashCode().toLong()
+                    val rawStoreId = if (idIdx >= 0) cursor.getLong(idIdx) else null
+                    val id = rawStoreId ?: path.hashCode().toLong()
 
                     sink[path] = VaultFile(
                         id = id,
@@ -210,7 +211,8 @@ object StorageRepository {
                         lastModifiedMs = modifiedMs,
                         isDirectory = false,
                         mimeType = mime,
-                        category = classifyFileCategory(name, mime)
+                        category = classifyFileCategory(name, mime),
+                        mediaStoreId = rawStoreId
                     )
                 }
             }

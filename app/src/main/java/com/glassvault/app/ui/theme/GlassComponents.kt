@@ -1,8 +1,10 @@
 package com.glassvault.app.ui.theme
 
+import android.content.ContentUris
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
 import android.os.Build
+import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -414,6 +416,7 @@ fun GlassSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String = "Search files...",
     modifier: Modifier = Modifier,
+    onFocusChange: ((Boolean) -> Unit)? = null,
     trailingActions: (@Composable () -> Unit)? = null
 ) {
     val palette = GlassColors
@@ -493,7 +496,10 @@ fun GlassSearchBar(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { isFocused = it.isFocused }
+                        .onFocusChanged {
+                            isFocused = it.isFocused
+                            onFocusChange?.invoke(it.isFocused)
+                        }
                 )
             }
             AnimatedVisibility(
@@ -595,6 +601,12 @@ fun FloatingLiquidDock(
     val selectedIndex = tabs.indexOfFirst { it.first == currentTab }.coerceAtLeast(0)
     var isDraggingTabs by remember { mutableStateOf(false) }
 
+    val dockOuterShadow = if (palette.isDark) Color(0xCC000000) else Color(0x240F172A)
+    val dockContactShadow = if (palette.isDark) Color(0xE6000000) else Color(0x360F172A)
+    val dockRimBright = if (palette.isDark) Color(0x66FFFFFF) else Color(0xFFFFFFFF)
+    val dockRimDim = if (palette.isDark) Color(0x1CFFFFFF) else Color(0xCCD0D7E5)
+    val dockBottomBevel = if (palette.isDark) Color(0x7A000000) else Color(0x2E1E293B)
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -608,137 +620,178 @@ fun FloatingLiquidDock(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Optical Liquid-Glass Capsule
-        GlassSurfaceBox(
+        // Left Optical Liquid-Glass Capsule with layered outer ambient + contact shadow
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
-            shape = CircleShape,
-            topColor = palette.dockTopFill,
-            bottomColor = palette.dockBottomFill,
-            rimBright = if (palette.isDark) Color(0x47FFFFFF) else Color(0xFFFFFFFF),
-            rimDim = if (palette.isDark) Color(0x10FFFFFF) else Color(0xCCD8DFEB),
-            shadowElevation = 18.dp,
-            enableBlur = true
+                .fillMaxHeight()
+                .shadow(
+                    elevation = if (palette.isDark) 24.dp else 22.dp,
+                    shape = CircleShape,
+                    ambientColor = dockOuterShadow,
+                    spotColor = dockOuterShadow
+                )
         ) {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
-                    .pointerInput(tabs.size, currentTab) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { isDraggingTabs = true },
-                            onHorizontalDrag = { change, _ ->
-                                change.consume()
-                                val ratio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 0.999f)
-                                val hoveredIdx = (ratio * tabs.size).toInt().coerceIn(0, tabs.lastIndex)
-                                val targetTab = tabs[hoveredIdx].first
-                                if (targetTab != currentTab) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectTab(targetTab)
-                                }
-                            },
-                            onDragEnd = { isDraggingTabs = false },
-                            onDragCancel = { isDraggingTabs = false }
-                        )
-                    }
+                    .shadow(
+                        elevation = if (palette.isDark) 8.dp else 6.dp,
+                        shape = CircleShape,
+                        ambientColor = dockContactShadow,
+                        spotColor = dockContactShadow
+                    )
+                    .glassSurface(
+                        shape = CircleShape,
+                        topColor = palette.dockTopFill,
+                        bottomColor = palette.dockBottomFill,
+                        rimBright = dockRimBright,
+                        rimDim = dockRimDim,
+                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xFAFFFFFF),
+                        refractionBottom = dockBottomBevel
+                    )
             ) {
-                val tabWidth = maxWidth / tabs.size
-                val targetOffset = tabWidth * selectedIndex
-                val indicatorOffset by animateDpAsState(
-                    targetValue = targetOffset,
-                    animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
-                    label = "liquidDropletOffset"
-                )
-
-                val travelFraction = if (tabWidth.value > 0f && !reducedMotion) {
-                    val distFrac = (abs(indicatorOffset.value - targetOffset.value) / tabWidth.value).coerceIn(0f, 1f)
-                    if (isDraggingTabs) maxOf(distFrac, 0.85f) else distFrac
-                } else {
-                    0f
+                if (LocalEnhancedBlur.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                renderEffect = AndroidRenderEffect.createBlurEffect(
+                                    18f,
+                                    18f,
+                                    Shader.TileMode.CLAMP
+                                ).asComposeRenderEffect()
+                            }
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.28f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
                 }
 
-                // Minimalistic liquid droplet stretch-and-settle indicator (1.08x / 0.92y mid-flight)
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
-                        .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
-                        .width(tabWidth)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            scaleX = 1f + 0.08f * travelFraction
-                            scaleY = 1f - 0.08f * travelFraction
+                        .fillMaxSize()
+                        .padding(horizontal = 5.dp, vertical = 5.dp)
+                        .pointerInput(tabs.size, currentTab) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { isDraggingTabs = true },
+                                onHorizontalDrag = { change, _ ->
+                                    change.consume()
+                                    val ratio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 0.999f)
+                                    val hoveredIdx = (ratio * tabs.size).toInt().coerceIn(0, tabs.lastIndex)
+                                    val targetTab = tabs[hoveredIdx].first
+                                    if (targetTab != currentTab) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectTab(targetTab)
+                                    }
+                                },
+                                onDragEnd = { isDraggingTabs = false },
+                                onDragCancel = { isDraggingTabs = false }
+                            )
                         }
-                        .shadow(
-                            elevation = if (palette.isDark) 4.dp else 7.dp,
-                            shape = CircleShape,
-                            ambientColor = palette.dockShadow,
-                            spotColor = palette.dockShadow
-                        )
-                        .clip(CircleShape)
-                        .background(palette.dockIndicatorBg, CircleShape)
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    palette.dockIndicatorRimTop,
-                                    palette.dockIndicatorRimBottom
-                                )
-                            ),
-                            shape = CircleShape
-                        )
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    tabs.forEach { (tab, icon) ->
-                        val selected = currentTab == tab
-                        val tint by animateColorAsState(
-                            targetValue = if (selected) palette.iconPrimary else palette.iconMuted,
-                            animationSpec = tween(180),
-                            label = "dockTint"
-                        )
-                        val iconLift by animateFloatAsState(
-                            targetValue = if (selected && !reducedMotion) 1.04f else 0.95f,
-                            animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
-                            label = "dockIconScale"
-                        )
+                    val tabWidth = maxWidth / tabs.size
+                    val targetOffset = tabWidth * selectedIndex
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = targetOffset,
+                        animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
+                        label = "liquidDropletOffset"
+                    )
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(CircleShape)
-                                .liquidDropletPress(haptic = true, shape = CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { onSelectTab(tab) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = iconLift
-                                    scaleY = iconLift
-                                }
+                    val travelFraction = if (tabWidth.value > 0f && !reducedMotion) {
+                        val distFrac = (abs(indicatorOffset.value - targetOffset.value) / tabWidth.value).coerceIn(0f, 1f)
+                        if (isDraggingTabs) maxOf(distFrac, 0.85f) else distFrac
+                    } else {
+                        0f
+                    }
+
+                    // Minimalistic liquid droplet stretch-and-settle indicator (1.08x / 0.92y mid-flight)
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = 1f + 0.08f * travelFraction
+                                scaleY = 1f - 0.08f * travelFraction
+                            }
+                            .shadow(
+                                elevation = if (palette.isDark) 4.dp else 7.dp,
+                                shape = CircleShape,
+                                ambientColor = palette.dockShadow,
+                                spotColor = palette.dockShadow
+                            )
+                            .clip(CircleShape)
+                            .background(palette.dockIndicatorBg, CircleShape)
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        palette.dockIndicatorRimTop,
+                                        palette.dockIndicatorRimBottom
+                                    )
+                                ),
+                                shape = CircleShape
+                            )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEach { (tab, icon) ->
+                            val selected = currentTab == tab
+                            val tint by animateColorAsState(
+                                targetValue = if (selected) palette.iconPrimary else palette.iconMuted,
+                                animationSpec = tween(180),
+                                label = "dockTint"
+                            )
+                            val iconLift by animateFloatAsState(
+                                targetValue = if (selected && !reducedMotion) 1.04f else 0.95f,
+                                animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
+                                label = "dockIconScale"
+                            )
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .liquidDropletPress(haptic = true, shape = CircleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { onSelectTab(tab) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = tab.label,
-                                    tint = tint,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(Modifier.height(1.dp))
-                                Text(
-                                    text = tab.label,
-                                    color = tint,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = iconLift
+                                        scaleY = iconLift
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = tab.label,
+                                        tint = tint,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(Modifier.height(1.dp))
+                                    Text(
+                                        text = tab.label,
+                                        color = tint,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -748,34 +801,74 @@ fun FloatingLiquidDock(
 
         Spacer(Modifier.width(12.dp))
 
-        // Detached 64.dp Liquid Glass '+' Button
-        GlassSurfaceBox(
+        // Detached 64.dp Liquid Glass '+' Button with layered outer ambient + contact shadow
+        Box(
             modifier = Modifier
                 .size(64.dp)
-                .liquidDropletPress(
-                    haptic = true,
+                .shadow(
+                    elevation = if (palette.isDark) 24.dp else 22.dp,
                     shape = CircleShape,
-                    pressScaleX = 1.04f,
-                    pressScaleY = 0.92f
+                    ambientColor = dockOuterShadow,
+                    spotColor = dockOuterShadow
                 )
-                .clickable(onClick = onAddClick),
-            shape = CircleShape,
-            topColor = palette.dockTopFill,
-            bottomColor = palette.dockBottomFill,
-            rimBright = if (palette.isDark) Color(0x47FFFFFF) else Color(0xFFFFFFFF),
-            rimDim = if (palette.isDark) Color(0x10FFFFFF) else Color(0xCCD8DFEB),
-            shadowElevation = 18.dp,
-            enableBlur = true
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = "Create folder",
-                tint = palette.iconPrimary,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(26.dp)
-                    .graphicsLayer { rotationZ = addRotation }
-            )
+                    .fillMaxSize()
+                    .shadow(
+                        elevation = if (palette.isDark) 8.dp else 6.dp,
+                        shape = CircleShape,
+                        ambientColor = dockContactShadow,
+                        spotColor = dockContactShadow
+                    )
+                    .glassSurface(
+                        shape = CircleShape,
+                        topColor = palette.dockTopFill,
+                        bottomColor = palette.dockBottomFill,
+                        rimBright = dockRimBright,
+                        rimDim = dockRimDim,
+                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xFAFFFFFF),
+                        refractionBottom = dockBottomBevel
+                    )
+                    .liquidDropletPress(
+                        haptic = true,
+                        shape = CircleShape,
+                        pressScaleX = 1.04f,
+                        pressScaleY = 0.92f
+                    )
+                    .clickable(onClick = onAddClick),
+                contentAlignment = Alignment.Center
+            ) {
+                if (LocalEnhancedBlur.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                renderEffect = AndroidRenderEffect.createBlurEffect(
+                                    18f,
+                                    18f,
+                                    Shader.TileMode.CLAMP
+                                ).asComposeRenderEffect()
+                            }
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.28f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Create folder",
+                    tint = palette.iconPrimary,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .graphicsLayer { rotationZ = addRotation }
+                )
+            }
         }
     }
 }
@@ -806,6 +899,10 @@ fun MacOsGlassFolderCard(
     val backPath = remember { Path() }
     val pocketPath = remember { Path() }
     val cardShape = remember { RoundedCornerShape(20.dp) }
+    val strokeOneDp = remember { 1.dp }
+    val backBorderColor = if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFC2C9D4)
+    val sheet1TopColor = if (palette.isDark) Color(0x40D9DEE8) else Color(0xFFE9ECF2)
+    val sheet1BottomColor = if (palette.isDark) Color(0x1C9EA6B5) else Color(0xFFF6F7FA)
 
     Box(
         modifier = modifier
@@ -832,7 +929,7 @@ fun MacOsGlassFolderCard(
             val r = 20.dp.toPx()
             val liftPx = sheetLift.toPx()
 
-            // Back folder silhouette with distinct raised top-left tab
+            // Back folder silhouette with distinct raised top-left tab (neutral frosted glass)
             val tabWidth = w * 0.44f
             val tabTop = 2.dp.toPx()
             val bodyTop = 16.dp.toPx()
@@ -861,25 +958,22 @@ fun MacOsGlassFolderCard(
             )
             drawPath(
                 path = backPath,
-                color = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFB5C0D4),
-                style = Stroke(width = 1.dp.toPx())
+                color = backBorderColor,
+                style = Stroke(width = strokeOneDp.toPx())
             )
 
-            // Sheet 1 (accented translucent sheet peeking out)
+            // Sheet 1 (neutral frosted silver/obsidian inner sheet peeking out)
             val sheet1Top = (10.dp.toPx() + liftPx * 1.15f).coerceAtLeast(3.dp.toPx())
             drawRoundRect(
-                brush = Brush.linearGradient(
-                    listOf(
-                        accentColor.copy(alpha = if (palette.isDark) 0.48f else 0.34f),
-                        accentColor.copy(alpha = if (palette.isDark) 0.16f else 0.14f)
-                    )
+                brush = Brush.verticalGradient(
+                    listOf(sheet1TopColor, sheet1BottomColor)
                 ),
                 topLeft = Offset(w * 0.24f, sheet1Top),
                 size = Size(w * 0.67f, h * 0.38f),
                 cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
             )
 
-            // Sheet 2 (frosted white/slate inner sheet)
+            // Sheet 2 (frosted neutral white/charcoal inner sheet)
             val sheet2Top = (19.dp.toPx() + liftPx).coerceAtLeast(8.dp.toPx())
             drawRoundRect(
                 color = palette.folderSheetNeutral,
@@ -888,7 +982,7 @@ fun MacOsGlassFolderCard(
                 cornerRadius = CornerRadius(13.dp.toPx(), 13.dp.toPx())
             )
 
-            // Front frosted glass pocket with strong tonal separation
+            // Front frosted glass pocket with neutral tonal separation
             val pocketTop = 29.dp.toPx()
             pocketPath.reset()
             pocketPath.moveTo(0f, pocketTop + 14.dp.toPx())
@@ -915,7 +1009,7 @@ fun MacOsGlassFolderCard(
                         palette.cardBorder
                     )
                 ),
-                style = Stroke(width = 1.dp.toPx())
+                style = Stroke(width = strokeOneDp.toPx())
             )
             // Crisp specular rim along front pocket lip
             drawLine(
@@ -939,20 +1033,12 @@ fun MacOsGlassFolderCard(
                 .padding(start = 14.dp, end = 14.dp, top = 40.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(accentColor.copy(alpha = if (palette.isDark) 0.22f else 0.14f), RoundedCornerShape(9.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = iconVector,
-                    contentDescription = folder.name,
-                    tint = accentColor,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
+            Icon(
+                imageVector = iconVector,
+                contentDescription = folder.name,
+                tint = accentColor,
+                modifier = Modifier.size(26.dp)
+            )
 
             Column {
                 Text(
@@ -989,13 +1075,27 @@ fun FileIconTile(
     val isVid = !file.isDirectory && isVideoFile(file.name)
 
     if (isImg || isVid) {
-        val request = remember(file.path, isVid) {
+        var useFileFallback by remember(file.path) { mutableStateOf(false) }
+        var imageLoaded by remember(file.path) { mutableStateOf(false) }
+
+        val request = remember(file.path, file.mediaStoreId, isVid, useFileFallback) {
+            val mediaId = file.mediaStoreId
+            val modelData: Any = if (mediaId != null && !useFileFallback) {
+                val baseUri = if (isVid) {
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                } else {
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                }
+                ContentUris.withAppendedId(baseUri, mediaId)
+            } else {
+                File(file.path)
+            }
             ImageRequest.Builder(context)
-                .data(File(file.path))
-                .size(160)
+                .data(modelData)
+                .size(256, 256)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .diskCachePolicy(CachePolicy.ENABLED)
-                .crossfade(true)
+                .crossfade(150)
                 .apply {
                     if (isVid) videoFrameMillis(1000L)
                 }
@@ -1005,15 +1105,15 @@ fun FileIconTile(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(if (palette.isDark) Color(0xFF1D2233) else Color(0xFFE3E7F0))
+                .background(if (palette.isDark) Color(0xFF1E222B) else Color(0xFFEEF1F6))
                 .border(1.dp, palette.cardBorder, shape),
             contentAlignment = Alignment.Center
         ) {
-            if (isVid) {
+            if (!imageLoaded) {
                 Icon(
-                    imageVector = Icons.Rounded.Movie,
+                    imageVector = if (isVid) Icons.Rounded.Movie else Icons.Rounded.Image,
                     contentDescription = null,
-                    tint = VaultColors.CatVideos,
+                    tint = palette.iconMuted.copy(alpha = 0.72f),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1021,6 +1121,14 @@ fun FileIconTile(
                 model = request,
                 contentDescription = file.name,
                 contentScale = ContentScale.Crop,
+                onSuccess = { imageLoaded = true },
+                onError = {
+                    if (file.mediaStoreId != null && !useFileFallback) {
+                        useFileFallback = true
+                    } else {
+                        imageLoaded = false
+                    }
+                },
                 modifier = Modifier.fillMaxSize()
             )
             if (isVid) {
@@ -1059,12 +1167,22 @@ fun FileIconTile(
                 }
             }
         }
+        val tileBg = if (file.isDirectory) {
+            if (palette.isDark) Color(0xFF1F232C) else Color(0xFFF2F4F8)
+        } else {
+            tint.copy(alpha = if (palette.isDark) 0.20f else 0.13f)
+        }
+        val tileBorder = if (file.isDirectory) {
+            palette.cardBorder
+        } else {
+            tint.copy(alpha = if (palette.isDark) 0.34f else 0.24f)
+        }
         Box(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(tint.copy(alpha = if (palette.isDark) 0.20f else 0.13f), shape)
-                .border(1.dp, tint.copy(alpha = if (palette.isDark) 0.34f else 0.24f), shape),
+                .background(tileBg, shape)
+                .border(1.dp, tileBorder, shape),
             contentAlignment = Alignment.Center
         ) {
             Icon(

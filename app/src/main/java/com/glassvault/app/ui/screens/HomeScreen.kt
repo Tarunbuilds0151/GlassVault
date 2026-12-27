@@ -3,6 +3,7 @@ package com.glassvault.app.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -52,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,272 +114,336 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    // Collapsible search header driven by lightweight NestedScrollConnection + derivedStateOf
+    var scrolledDown by remember { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
+    val isAtTop by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 8 }
+    }
+    val showSearch by remember(state.searchQuery) {
+        derivedStateOf { isAtTop || !scrolledDown || state.searchQuery.isNotBlank() || searchFocused }
+    }
+
+    val searchNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (available.y < -8f && !scrolledDown) {
+                        scrolledDown = true
+                    } else if (available.y > 8f && scrolledDown) {
+                        scrolledDown = false
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val searchHeight by animateDpAsState(
+        targetValue = if (showSearch) 62.dp else 0.dp,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidSpec(),
+        label = "homeSearchCollapseHeight"
+    )
+    val searchAlpha by animateFloatAsState(
+        targetValue = if (showSearch) 1f else 0f,
+        animationSpec = tween(durationMillis = if (showSearch) 180 else 130),
+        label = "homeSearchCollapseAlpha"
+    )
+    val searchSlideProgress by animateFloatAsState(
+        targetValue = if (showSearch) 0f else -1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
+        label = "homeSearchSlide"
+    )
+
+    val topRecentFiles = remember(state.recentFiles) {
+        state.recentFiles.take(5)
+    }
+
     val searchResults = remember(state.searchQuery, state.allIndexedFiles) {
         val q = state.searchQuery.trim().lowercase()
         if (q.isEmpty()) emptyList()
         else state.allIndexedFiles.filter { it.name.lowercase().contains(q) }.take(60)
     }
 
-    LazyColumn(
-        state = listState,
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = 12.dp,
-            bottom = 112.dp + navBottom
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .statusBarsPadding()
+            .nestedScroll(searchNestedScroll)
     ) {
-        // 1. Header with Sun/Moon Theme Toggle + Settings button
-        item(key = "header", contentType = "header") {
+        // 1. Pinned Top Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)
+                .height(46.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "GlassVault.",
+                color = palette.textPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp
+            )
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "GlassVault.",
-                    color = palette.textPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                GlassSurfaceBox(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
+                        .clickable(onClick = onToggleTheme),
+                    shape = CircleShape,
+                    topColor = palette.cardBg,
+                    bottomColor = palette.glassBottomFill,
+                    rimBright = palette.glassRimBright,
+                    rimDim = palette.cardBorder,
+                    shadowElevation = 8.dp
                 ) {
-                    // Sun / Moon Frosted Circular Theme Toggle
-                    GlassSurfaceBox(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .liquidDropletPress(haptic = true, shape = CircleShape)
-                            .clickable(onClick = onToggleTheme),
-                        shape = CircleShape,
-                        topColor = palette.cardBg,
-                        bottomColor = palette.glassBottomFill,
-                        rimBright = palette.glassRimBright,
-                        rimDim = palette.cardBorder,
-                        shadowElevation = 8.dp
-                    ) {
-                        AnimatedContent(
-                            targetState = palette.isDark,
-                            transitionSpec = {
-                                (scaleIn(initialScale = 0.6f, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(180)))
-                                    .togetherWith(scaleOut(targetScale = 0.6f, animationSpec = tween(140)) + fadeOut(tween(140)))
-                            },
-                            modifier = Modifier.align(Alignment.Center),
-                            label = "themeIconMorph"
-                        ) { dark ->
-                            Icon(
-                                imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                contentDescription = if (dark) "Switch to Light theme" else "Switch to Dark theme",
-                                tint = if (dark) Color(0xFFFFD166) else palette.iconPrimary,
-                                modifier = Modifier.size(19.dp)
+                    AnimatedContent(
+                        targetState = palette.isDark,
+                        transitionSpec = {
+                            (scaleIn(initialScale = 0.6f, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(180)))
+                                .togetherWith(scaleOut(targetScale = 0.6f, animationSpec = tween(140)) + fadeOut(tween(140)))
+                        },
+                        modifier = Modifier.align(Alignment.Center),
+                        label = "themeIconMorph"
+                    ) { dark ->
+                        Icon(
+                            imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = if (dark) "Switch to Light theme" else "Switch to Dark theme",
+                            tint = if (dark) Color(0xFFFFD166) else palette.iconPrimary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
+                GlassCircleButton(
+                    icon = Icons.Rounded.Settings,
+                    contentDescription = "Storage info and settings",
+                    onClick = onSettingsClick,
+                    size = 42.dp
+                )
+            }
+        }
+
+        // 2. Collapsible Frosted Search Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(searchHeight)
+                .padding(horizontal = 20.dp)
+                .graphicsLayer {
+                    alpha = searchAlpha
+                    if (!reducedMotion) {
+                        translationY = searchSlideProgress * 22.dp.toPx()
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (searchHeight > 2.dp) {
+                GlassSearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchChange,
+                    placeholder = "Search files...",
+                    onFocusChange = { searchFocused = it }
+                )
+            }
+        }
+
+        // Scrollable Body
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = 112.dp + navBottom
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (state.searchQuery.isNotBlank()) {
+                item(key = "search_header", contentType = "section_header") {
+                    SectionHeaderRow(
+                        title = "Search Results (${searchResults.size})",
+                        showMore = false,
+                        onMoreClick = {}
+                    )
+                }
+                if (searchResults.isEmpty()) {
+                    item(key = "search_empty", contentType = "empty") {
+                        GlassSurfaceBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            topColor = palette.cardBg,
+                            bottomColor = palette.cardBg,
+                            rimDim = palette.cardBorder
+                        ) {
+                            Text(
+                                text = "No matching files found for \"${state.searchQuery}\"",
+                                color = palette.textMuted,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(20.dp)
                             )
                         }
                     }
-
-                    GlassCircleButton(
-                        icon = Icons.Rounded.Settings,
-                        contentDescription = "Storage info and settings",
-                        onClick = onSettingsClick,
-                        size = 42.dp
-                    )
-                }
-            }
-        }
-
-        // 2. Frosted Search Bar
-        item(key = "search", contentType = "search") {
-            GlassSearchBar(
-                query = state.searchQuery,
-                onQueryChange = onSearchChange,
-                placeholder = "Search files..."
-            )
-        }
-
-        if (state.searchQuery.isNotBlank()) {
-            item(key = "search_header", contentType = "section_header") {
-                SectionHeaderRow(
-                    title = "Search Results (${searchResults.size})",
-                    showMore = false,
-                    onMoreClick = {}
-                )
-            }
-            if (searchResults.isEmpty()) {
-                item(key = "search_empty", contentType = "empty") {
-                    GlassSurfaceBox(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        topColor = palette.cardBg,
-                        bottomColor = palette.cardBg,
-                        rimDim = palette.cardBorder
-                    ) {
-                        Text(
-                            text = "No matching files found for \"${state.searchQuery}\"",
-                            color = palette.textMuted,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(20.dp)
+                } else {
+                    itemsIndexed(
+                        items = searchResults,
+                        key = { _, file -> file.path },
+                        contentType = { _, _ -> "file_row" }
+                    ) { idx, file ->
+                        RecentFileGlassRow(
+                            file = file,
+                            onClick = { onFileClick(file, searchResults) },
+                            onMoreClick = { onFileMenuClick(file) },
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(200),
+                                    fadeOutSpec = tween(140),
+                                    placementSpec = MotionTokens.fluidSpec()
+                                )
+                                .staggeredGlassReveal(index = idx, key = file.path)
                         )
                     }
                 }
             } else {
-                itemsIndexed(
-                    items = searchResults,
-                    key = { _, file -> file.path },
-                    contentType = { _, _ -> "file_row" }
-                ) { idx, file ->
-                    RecentFileGlassRow(
-                        file = file,
-                        onClick = { onFileClick(file, searchResults) },
-                        onMoreClick = { onFileMenuClick(file) },
-                        modifier = Modifier
-                            .animateItem(
-                                fadeInSpec = tween(200),
-                                fadeOutSpec = tween(140),
-                                placementSpec = MotionTokens.fluidSpec()
-                            )
-                            .staggeredGlassReveal(index = idx, key = file.path)
+                // 3. Hero "Available Space" Card (120.dp height)
+                item(key = "hero_space", contentType = "hero") {
+                    AvailableSpaceHeroCard(
+                        usedBytes = state.storageStats.usedBytes,
+                        totalBytes = state.storageStats.totalBytes,
+                        usedFraction = state.storageStats.usedFraction,
+                        categories = state.categories,
+                        onClick = onHeroSpaceClick,
+                        modifier = Modifier.graphicsLayer {
+                            val rawScroll = if (listState.firstVisibleItemIndex == 0) {
+                                listState.firstVisibleItemScrollOffset.toFloat()
+                            } else {
+                                (listState.firstVisibleItemIndex * 180f) + listState.firstVisibleItemScrollOffset
+                            }
+                            val clamped = rawScroll.coerceIn(0f, 400f)
+                            val ratio = clamped / 400f
+                            if (!reducedMotion) {
+                                translationY = clamped * 0.14f
+                                val scale = 1f - 0.035f * ratio
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            alpha = 1f - 0.14f * ratio
+                        }
                     )
                 }
-            }
-        } else {
-            // 3. Tightened Hero "Available Space" Card (120.dp height) with Multi-Color Segmented Bar
-            item(key = "hero_space", contentType = "hero") {
-                AvailableSpaceHeroCard(
-                    usedBytes = state.storageStats.usedBytes,
-                    totalBytes = state.storageStats.totalBytes,
-                    usedFraction = state.storageStats.usedFraction,
-                    categories = state.categories,
-                    onClick = onHeroSpaceClick,
-                    modifier = Modifier.graphicsLayer {
-                        val rawScroll = if (listState.firstVisibleItemIndex == 0) {
-                            listState.firstVisibleItemScrollOffset.toFloat()
-                        } else {
-                            (listState.firstVisibleItemIndex * 180f) + listState.firstVisibleItemScrollOffset
-                        }
-                        val clamped = rawScroll.coerceIn(0f, 400f)
-                        val ratio = clamped / 400f
-                        if (!reducedMotion) {
-                            translationY = clamped * 0.14f
-                            val scale = 1f - 0.035f * ratio
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        alpha = 1f - 0.14f * ratio
-                    }
-                )
-            }
 
-            // 4. "My Folders" 2-column grid (compact 138.dp cards)
-            item(key = "folders_header", contentType = "section_header") {
-                SectionHeaderRow(
-                    title = "My Folders",
-                    showMore = true,
-                    onMoreClick = onSeeAllFoldersClick
-                )
-            }
+                // 4. "My Folders" 2-column grid (compact neutral glass cards)
+                item(key = "folders_header", contentType = "section_header") {
+                    SectionHeaderRow(
+                        title = "My Folders",
+                        showMore = true,
+                        onMoreClick = onSeeAllFoldersClick
+                    )
+                }
 
-            item(key = "folders_grid", contentType = "folders_grid") {
-                if (state.isScanning && state.quickFolders.isEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GlassShimmerBox(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(138.dp),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        GlassShimmerBox(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(138.dp),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                    }
-                } else {
-                    val rows = state.quickFolders.chunked(2)
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rows.forEachIndexed { rowIdx, pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                pair.forEachIndexed { colIdx, folder ->
-                                    MacOsGlassFolderCard(
-                                        folder = folder,
-                                        index = rowIdx * 2 + colIdx,
-                                        onClick = { onFolderClick(folder.path) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(Modifier.weight(1f))
+                item(key = "folders_grid", contentType = "folders_grid") {
+                    if (state.isScanning && state.quickFolders.isEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassShimmerBox(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(138.dp),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                            GlassShimmerBox(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(138.dp),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                        }
+                    } else {
+                        val rows = state.quickFolders.chunked(2)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            rows.forEachIndexed { rowIdx, pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    pair.forEachIndexed { colIdx, folder ->
+                                        MacOsGlassFolderCard(
+                                            folder = folder,
+                                            index = rowIdx * 2 + colIdx,
+                                            onClick = { onFolderClick(folder.path) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // 5. "Recent Files" Section
-            item(key = "recent_header", contentType = "section_header") {
-                Spacer(Modifier.height(2.dp))
-                SectionHeaderRow(
-                    title = "Recent Files",
-                    showMore = true,
-                    onMoreClick = onSeeRecentClick
-                )
-            }
-
-            if (state.isScanning && state.recentFiles.isEmpty()) {
-                items(4, contentType = { "shimmer" }) {
-                    GlassShimmerBox(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(74.dp),
-                        shape = RoundedCornerShape(18.dp)
+                // 5. "Recent Files" Section — Strictly top 5 items
+                item(key = "recent_header", contentType = "section_header") {
+                    Spacer(Modifier.height(2.dp))
+                    SectionHeaderRow(
+                        title = "Recent Files",
+                        showMore = true,
+                        onMoreClick = onSeeRecentClick
                     )
                 }
-            } else if (state.recentFiles.isEmpty()) {
-                item(key = "recent_empty", contentType = "empty") {
-                    GlassSurfaceBox(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        topColor = palette.cardBg,
-                        bottomColor = palette.cardBg,
-                        rimDim = palette.cardBorder
-                    ) {
-                        Text(
-                            text = "No recent files detected on internal storage yet.",
-                            color = palette.textMuted,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(20.dp)
+
+                if (state.isScanning && topRecentFiles.isEmpty()) {
+                    items(4, contentType = { "shimmer" }) {
+                        GlassShimmerBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(74.dp),
+                            shape = RoundedCornerShape(18.dp)
                         )
                     }
-                }
-            } else {
-                itemsIndexed(
-                    items = state.recentFiles,
-                    key = { _, file -> file.path },
-                    contentType = { _, _ -> "file_row" }
-                ) { idx, file ->
-                    RecentFileGlassRow(
-                        file = file,
-                        onClick = { onFileClick(file, state.recentFiles) },
-                        onMoreClick = { onFileMenuClick(file) },
-                        modifier = Modifier
-                            .animateItem(
-                                fadeInSpec = tween(200),
-                                fadeOutSpec = tween(140),
-                                placementSpec = MotionTokens.fluidSpec()
+                } else if (topRecentFiles.isEmpty()) {
+                    item(key = "recent_empty", contentType = "empty") {
+                        GlassSurfaceBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            topColor = palette.cardBg,
+                            bottomColor = palette.cardBg,
+                            rimDim = palette.cardBorder
+                        ) {
+                            Text(
+                                text = "No recent files detected on internal storage yet.",
+                                color = palette.textMuted,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(20.dp)
                             )
-                            .staggeredGlassReveal(index = idx, key = file.path)
-                    )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = topRecentFiles,
+                        key = { _, file -> file.path },
+                        contentType = { _, _ -> "file_row" }
+                    ) { idx, file ->
+                        RecentFileGlassRow(
+                            file = file,
+                            onClick = { onFileClick(file, state.recentFiles) },
+                            onMoreClick = { onFileMenuClick(file) },
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(200),
+                                    fadeOutSpec = tween(140),
+                                    placementSpec = MotionTokens.fluidSpec()
+                                )
+                                .staggeredGlassReveal(index = idx, key = file.path)
+                        )
+                    }
                 }
             }
         }
@@ -476,8 +545,8 @@ private fun AvailableSpaceHeroCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(VaultColors.CatPhotos.copy(alpha = if (palette.isDark) 0.22f else 0.13f))
-                        .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
+                        .background(if (palette.isDark) Color(0xFF202638) else Color(0xFFF0F3F8))
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

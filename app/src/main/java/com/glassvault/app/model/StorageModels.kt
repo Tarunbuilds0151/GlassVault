@@ -73,7 +73,8 @@ data class VaultFile(
     val isDirectory: Boolean,
     val mimeType: String,
     val category: FileCategory,
-    val childCount: Int = 0
+    val childCount: Int = 0,
+    val mediaStoreId: Long? = null
 ) {
     val extension: String
         get() = name.substringAfterLast('.', "").lowercase()

@@ -19,11 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil.Coil
-import coil.ImageLoader
-import coil.decode.VideoFrameDecoder
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
 import com.glassvault.app.ui.GlassVaultApp
 import com.glassvault.app.ui.StorageViewModel
 import com.glassvault.app.ui.components.PermissionGateScreen
@@ -45,26 +40,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-
-        // Configure shared Coil ImageLoader once with video frame decoding and bounded caches
-        Coil.setImageLoader(
-            ImageLoader.Builder(applicationContext)
-                .components { add(VideoFrameDecoder.Factory()) }
-                .memoryCache {
-                    MemoryCache.Builder(applicationContext)
-                        .maxSizePercent(0.22)
-                        .build()
-                }
-                .diskCache {
-                    DiskCache.Builder()
-                        .directory(applicationContext.cacheDir.resolve("media_thumbs"))
-                        .maxSizePercent(0.02)
-                        .build()
-                }
-                .crossfade(true)
-                .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                .build()
-        )
 
         setContent {
             val state by viewModel.uiState.collectAsState()
