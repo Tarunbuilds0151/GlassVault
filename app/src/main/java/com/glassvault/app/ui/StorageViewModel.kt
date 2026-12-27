@@ -2,6 +2,7 @@ package com.glassvault.app.ui
 
 import android.app.Application
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
@@ -19,12 +20,15 @@ import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.theme.AppFont
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.hasStoragePermission
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Immutable
 data class VaultUiState(
@@ -78,6 +82,9 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
         )
     )
     val uiState: StateFlow<VaultUiState> = _uiState.asStateFlow()
+
+    private val _selectedPaths = MutableStateFlow<Set<String>>(emptySet())
+    val selectedPaths: StateFlow<Set<String>> = _selectedPaths.asStateFlow()
 
     init {
         if (_uiState.value.hasPermission) {
@@ -254,6 +261,58 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                 .onFailure { err ->
                     _uiState.update { it.copy(snackbarMessage = err.message ?: "Delete failed") }
                 }
+        }
+    }
+
+    fun toggleSelection(path: String) {
+        _selectedPaths.update { current ->
+            if (path in current) current - path else current + path
+        }
+    }
+
+    fun selectAll(paths: List<String>) {
+        if (paths.isNotEmpty()) {
+            _selectedPaths.value = paths.toSet()
+        }
+    }
+
+    fun clearSelection() {
+        _selectedPaths.value = emptySet()
+    }
+
+    fun deleteSelected() {
+        val targets = _selectedPaths.value.toList()
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            val deletedPaths = withContext(Dispatchers.IO) {
+                val removed = mutableListOf<String>()
+                for (path in targets) {
+                    val f = File(path)
+                    if (!f.exists() || f.deleteRecursively()) {
+                        removed += path
+                    }
+                }
+                if (removed.isNotEmpty()) {
+                    MediaScannerConnection.scanFile(
+                        getApplication(),
+                        removed.toTypedArray(),
+                        null,
+                        null
+                    )
+                }
+                removed
+            }
+            _selectedPaths.value = emptySet()
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = if (deletedPaths.isNotEmpty()) {
+                        "Deleted ${deletedPaths.size} ${if (deletedPaths.size == 1) "item" else "items"}"
+                    } else {
+                        "Could not delete selected items"
+                    }
+                )
+            }
+            refreshAll()
         }
     }
 

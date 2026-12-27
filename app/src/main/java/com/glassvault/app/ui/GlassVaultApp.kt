@@ -1,6 +1,7 @@
 package com.glassvault.app.ui
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -11,14 +12,33 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -32,13 +52,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -65,8 +91,11 @@ import com.glassvault.app.ui.theme.AmbientCanvasBackground
 import com.glassvault.app.ui.theme.BottomDockFadeScrim
 import com.glassvault.app.ui.theme.FloatingLiquidDock
 import com.glassvault.app.ui.theme.GlassColors
+import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
+import com.glassvault.app.ui.theme.contrastTintFor
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.util.isImageFile
 import com.glassvault.app.util.isVideoFile
 import kotlinx.coroutines.delay
@@ -77,6 +106,7 @@ fun GlassVaultApp(
     onOpenPermissionSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val selectedPaths by viewModel.selectedPaths.collectAsState()
     val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val navController = rememberNavController()
@@ -90,6 +120,8 @@ fun GlassVaultApp(
     var activeActionFile by remember { mutableStateOf<VaultFile?>(null) }
     var renameTargetFile by remember { mutableStateOf<VaultFile?>(null) }
     var deleteTargetFile by remember { mutableStateOf<VaultFile?>(null) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
+    var selectablePaths by remember { mutableStateOf<List<String>>(emptyList()) }
     var detailsTargetFile by remember { mutableStateOf<VaultFile?>(null) }
     var detailsImageDims by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
@@ -98,6 +130,10 @@ fun GlassVaultApp(
     var showPhotoViewer by remember { mutableStateOf(false) }
     var activeVideoFile by remember { mutableStateOf<VaultFile?>(null) }
     var cleanOpenedFromHome by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = selectedPaths.isNotEmpty()) {
+        viewModel.clearSelection()
+    }
 
     val isMediaOverlayOpen by remember {
         derivedStateOf { showPhotoViewer || activeVideoFile != null }
@@ -176,6 +212,7 @@ fun GlassVaultApp(
     }
 
     fun navigateToTab(tab: NavTab) {
+        viewModel.clearSelection()
         cleanOpenedFromHome = false
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -271,6 +308,9 @@ fun GlassVaultApp(
                     composable(NavTab.HOME.route) {
                         HomeScreen(
                             state = state,
+                            selectedPaths = selectedPaths,
+                            onToggleSelection = viewModel::toggleSelection,
+                            onVisiblePathsChange = { selectablePaths = it },
                             onToggleTheme = { viewModel.toggleTheme(palette.isDark) },
                             onSearchChange = viewModel::setSearchQuery,
                             onSettingsClick = { navigateToTab(NavTab.SETTINGS) },
@@ -301,6 +341,9 @@ fun GlassVaultApp(
                     composable(NavTab.FOLDERS.route) {
                         FoldersScreen(
                             state = state,
+                            selectedPaths = selectedPaths,
+                            onToggleSelection = viewModel::toggleSelection,
+                            onVisiblePathsChange = { selectablePaths = it },
                             onNavigateToDirectory = viewModel::navigateToDirectory,
                             onNavigateUpDirectory = viewModel::navigateUpDirectory,
                             onClearCategoryFilter = viewModel::clearCategoryFilter,
@@ -356,22 +399,32 @@ fun GlassVaultApp(
             if (!isMediaOverlayOpen) {
                 BottomDockFadeScrim(modifier = Modifier.align(Alignment.BottomCenter))
 
-                val activeTab = NavTab.entries.firstOrNull { it.route == currentRoute } ?: NavTab.HOME
-                FloatingLiquidDock(
-                    currentTab = activeTab,
-                    onSelectTab = ::navigateToTab,
-                    onAddClick = {
-                        createFolderTargetPath = if (currentRoute == NavTab.FOLDERS.route && state.selectedCategoryFilter == null) {
-                            state.currentDirectory
-                        } else {
-                            StorageRepository.rootStoragePath()
-                        }
-                        showCreateFolderDialog = true
-                    },
-                    isCompacted = isDockCompacted,
-                    isCreateFolderOpen = showCreateFolderDialog,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
+                if (selectedPaths.isNotEmpty()) {
+                    SelectionActionBar(
+                        selectedCount = selectedPaths.size,
+                        onSelectAll = { viewModel.selectAll(selectablePaths) },
+                        onClose = viewModel::clearSelection,
+                        onDeleteClick = { showBatchDeleteDialog = true },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                } else {
+                    val activeTab = NavTab.entries.firstOrNull { it.route == currentRoute } ?: NavTab.HOME
+                    FloatingLiquidDock(
+                        currentTab = activeTab,
+                        onSelectTab = ::navigateToTab,
+                        onAddClick = {
+                            createFolderTargetPath = if (currentRoute == NavTab.FOLDERS.route && state.selectedCategoryFilter == null) {
+                                state.currentDirectory
+                            } else {
+                                StorageRepository.rootStoragePath()
+                            }
+                            showCreateFolderDialog = true
+                        },
+                        isCompacted = isDockCompacted,
+                        isCreateFolderOpen = showCreateFolderDialog,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
             }
 
             SnackbarHost(
@@ -489,5 +542,191 @@ fun GlassVaultApp(
             onDismiss = viewModel::dismissJunkSheet,
             onConfirmClean = viewModel::confirmCleanJunk
         )
+    }
+
+    if (showBatchDeleteDialog && selectedPaths.isNotEmpty()) {
+        BatchDeleteConfirmDialog(
+            count = selectedPaths.size,
+            onDismiss = { showBatchDeleteDialog = false },
+            onConfirm = {
+                showBatchDeleteDialog = false
+                viewModel.deleteSelected()
+            }
+        )
+    }
+}
+
+@Composable
+private fun SelectionActionBar(
+    selectedCount: Int,
+    onSelectAll: () -> Unit,
+    onClose: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = GlassColors
+    val barShape = remember { CircleShape }
+    GlassSurfaceBox(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+            .height(64.dp),
+        shape = barShape,
+        topColor = palette.dockTopFill,
+        bottomColor = palette.dockBottomFill,
+        rimBright = palette.glassRimBright,
+        rimDim = palette.cardBorder,
+        shadowElevation = 18.dp,
+        enableBlur = true
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close selection",
+                        tint = palette.iconPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "$selectedCount selected",
+                    color = palette.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
+                        .clip(CircleShape)
+                        .background(palette.dockIndicatorBg, CircleShape)
+                        .clickable(onClick = onSelectAll)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.SelectAll,
+                            contentDescription = "Select All",
+                            tint = palette.iconPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "All",
+                            color = palette.textPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
+                        .clip(CircleShape)
+                        .background(palette.accentDanger, CircleShape)
+                        .clickable(onClick = onDeleteClick)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "Delete selected",
+                            tint = contrastTintFor(palette.accentDanger),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Delete",
+                            color = contrastTintFor(palette.accentDanger),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchDeleteConfirmDialog(
+    count: Int,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val palette = GlassColors
+    val dialogShape = remember { RoundedCornerShape(24.dp) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+        ) {
+            GlassSurfaceBox(
+                shape = dialogShape,
+                topColor = palette.sheetTopFill,
+                bottomColor = palette.sheetBottomFill,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
+                shadowElevation = 20.dp,
+                enableBlur = true
+            ) {
+                Column(modifier = Modifier.padding(22.dp)) {
+                    Text(
+                        text = "Delete $count ${if (count == 1) "item" else "items"}?",
+                        color = palette.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Selected items will be permanently removed from your device storage.",
+                        color = palette.textSecondary,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel", color = palette.textMuted)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .liquidDropletPress(haptic = true, shape = CircleShape)
+                                .clip(CircleShape)
+                                .background(palette.accentDanger)
+                                .clickable(onClick = onConfirm)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Delete",
+                                color = contrastTintFor(palette.accentDanger),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

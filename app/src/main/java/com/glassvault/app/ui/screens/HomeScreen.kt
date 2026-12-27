@@ -16,9 +16,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LightMode
@@ -65,9 +68,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,6 +92,7 @@ import com.glassvault.app.ui.theme.MacOsGlassFolderCard
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.StackedGlassHeroCard
 import com.glassvault.app.ui.theme.VaultColors
+import com.glassvault.app.ui.theme.contrastTintFor
 import com.glassvault.app.ui.theme.glassSurface
 import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.staggeredGlassReveal
@@ -99,6 +105,9 @@ import kotlin.math.sin
 @Composable
 fun HomeScreen(
     state: VaultUiState,
+    selectedPaths: Set<String> = emptySet(),
+    onToggleSelection: (String) -> Unit = {},
+    onVisiblePathsChange: (List<String>) -> Unit = {},
     onToggleTheme: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSettingsClick: () -> Unit,
@@ -163,6 +172,15 @@ fun HomeScreen(
         val q = state.searchQuery.trim().lowercase()
         if (q.isEmpty()) emptyList()
         else state.allIndexedFiles.filter { it.name.lowercase().contains(q) }.take(60)
+    }
+
+    LaunchedEffect(state.searchQuery, searchResults, state.quickFolders, topRecentFiles) {
+        val visible = if (state.searchQuery.isNotBlank()) {
+            searchResults.map { it.path }
+        } else {
+            state.quickFolders.map { it.path } + topRecentFiles.map { it.path }
+        }
+        onVisiblePathsChange(visible)
     }
 
     Column(
@@ -299,7 +317,13 @@ fun HomeScreen(
                     ) { idx, file ->
                         RecentFileGlassRow(
                             file = file,
-                            onClick = { onFileClick(file, searchResults) },
+                            isSelected = file.path in selectedPaths,
+                            selectionMode = selectedPaths.isNotEmpty(),
+                            onClick = {
+                                if (selectedPaths.isNotEmpty()) onToggleSelection(file.path)
+                                else onFileClick(file, searchResults)
+                            },
+                            onLongClick = { onToggleSelection(file.path) },
                             onMoreClick = { onFileMenuClick(file) },
                             modifier = Modifier
                                 .animateItem(
@@ -376,7 +400,13 @@ fun HomeScreen(
                                         MacOsGlassFolderCard(
                                             folder = folder,
                                             index = rowIdx * 2 + colIdx,
-                                            onClick = { onFolderClick(folder.path) },
+                                            isSelected = folder.path in selectedPaths,
+                                            selectionMode = selectedPaths.isNotEmpty(),
+                                            onClick = {
+                                                if (selectedPaths.isNotEmpty()) onToggleSelection(folder.path)
+                                                else onFolderClick(folder.path)
+                                            },
+                                            onLongClick = { onToggleSelection(folder.path) },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -433,7 +463,13 @@ fun HomeScreen(
                     ) { idx, file ->
                         RecentFileGlassRow(
                             file = file,
-                            onClick = { onFileClick(file, state.recentFiles) },
+                            isSelected = file.path in selectedPaths,
+                            selectionMode = selectedPaths.isNotEmpty(),
+                            onClick = {
+                                if (selectedPaths.isNotEmpty()) onToggleSelection(file.path)
+                                else onFileClick(file, state.recentFiles)
+                            },
+                            onLongClick = { onToggleSelection(file.path) },
                             onMoreClick = { onFileMenuClick(file) },
                             modifier = Modifier
                                 .animateItem(
@@ -681,32 +717,50 @@ private fun SectionHeaderRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecentFileGlassRow(
     file: VaultFile,
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     val palette = GlassColors
+    val haptic = LocalHapticFeedback.current
     val rowShape = remember { RoundedCornerShape(18.dp) }
     GlassSurfaceBox(
         modifier = modifier
             .fillMaxWidth()
             .height(74.dp)
+            .then(
+                if (isSelected) Modifier.border(2.dp, palette.accentPrimary, rowShape) else Modifier
+            )
             .liquidDropletPress(haptic = true, shape = rowShape)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onLongClick != null) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                } else {
+                    null
+                }
+            ),
         shape = rowShape,
         topColor = palette.cardBg,
         bottomColor = palette.cardBg,
-        rimBright = palette.glassRimBright,
-        rimDim = palette.cardBorder,
+        rimBright = if (isSelected) palette.accentPrimary else palette.glassRimBright,
+        rimDim = if (isSelected) palette.accentPrimary.copy(alpha = 0.65f) else palette.cardBorder,
         shadowElevation = if (palette.isDark) 6.dp else 7.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 13.dp, end = 6.dp),
+                .padding(start = 13.dp, end = if (selectionMode) 16.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FileIconTile(file = file, size = 46.dp)
@@ -733,13 +787,37 @@ fun RecentFileGlassRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onMoreClick) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "File options",
-                    tint = palette.textMuted,
-                    modifier = Modifier.size(20.dp)
-                )
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) palette.accentPrimary else Color.Transparent, CircleShape)
+                        .border(
+                            width = if (isSelected) 0.dp else 1.5.dp,
+                            color = if (isSelected) Color.Transparent else palette.textMuted.copy(alpha = 0.6f),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selected",
+                            tint = contrastTintFor(palette.accentPrimary),
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            } else {
+                IconButton(onClick = onMoreClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "File options",
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

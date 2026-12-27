@@ -21,9 +21,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Folder
@@ -875,15 +878,20 @@ fun FloatingLiquidDock(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MacOsGlassFolderCard(
     folder: FolderSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    index: Int = 0
+    index: Int = 0,
+    isSelected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
     val (accentColor, iconVector) = when (folder.key) {
         QuickFolderKey.DOWNLOADS -> palette.catPhotos to Icons.Rounded.Folder
         QuickFolderKey.DOCUMENTS -> palette.catDocuments to Icons.Rounded.Description
@@ -918,12 +926,25 @@ fun MacOsGlassFolderCard(
                 spotColor = palette.ambientShadow
             )
             .clip(cardShape)
+            .then(
+                if (isSelected) Modifier.border(2.dp, palette.accentPrimary, cardShape) else Modifier
+            )
             .liquidDropletPress(
                 haptic = true,
                 shape = cardShape,
                 onPressChange = { isPressed = it }
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onLongClick != null) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                } else {
+                    null
+                }
+            )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
@@ -1027,6 +1048,32 @@ fun MacOsGlassFolderCard(
                 strokeWidth = 1.5.dp.toPx(),
                 cap = StrokeCap.Round
             )
+        }
+
+        if (selectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 36.dp, end = 12.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) palette.accentPrimary else palette.cardBg.copy(alpha = 0.85f), CircleShape)
+                    .border(
+                        width = if (isSelected) 0.dp else 1.5.dp,
+                        color = if (isSelected) Color.Transparent else palette.textMuted.copy(alpha = 0.6f),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Selected",
+                        tint = contrastTintFor(palette.accentPrimary),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
         }
 
         Column(
