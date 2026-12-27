@@ -86,6 +86,7 @@ import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
+import com.glassvault.app.ui.theme.contrastTintFor
 import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.rubberBandOffset
 import com.glassvault.app.ui.theme.staggeredGlassReveal
@@ -161,13 +162,13 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(VaultColors.CatAudio),
+                                    .background(palette.catAudio),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Contrast,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = contrastTintFor(palette.catAudio),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -180,7 +181,7 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Choose Light Studio, Obsidian Dark, or System",
+                                    text = "Choose Titanium Grey, Monochromatic Dark, or System",
                                     color = palette.textMuted,
                                     fontSize = 12.sp
                                 )
@@ -211,13 +212,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(VaultColors.CatPhotos),
+                                .background(palette.catPhotos),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.TextFields,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = contrastTintFor(palette.catPhotos),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -278,7 +279,7 @@ fun SettingsScreen(
                         .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val permColor = if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.CatDocuments
+                    val permColor = if (state.hasPermission) palette.accentSuccess else palette.accentDanger
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -289,7 +290,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Security,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = contrastTintFor(permColor),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -346,7 +347,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.Visibility,
-                        iconBg = VaultColors.CatPhotos,
+                        iconBg = palette.catPhotos,
                         title = "Show Hidden Files",
                         subtitle = "Include dotfiles and hidden directories in scans",
                         checked = state.settings.showHiddenFiles,
@@ -360,7 +361,7 @@ fun SettingsScreen(
                     )
                     SettingsToggleRow(
                         icon = Icons.Rounded.BlurOn,
-                        iconBg = VaultColors.CatVideos,
+                        iconBg = palette.catVideos,
                         title = "Enhanced Glass Blur",
                         subtitle = if (supportsRenderEffect) {
                             "Hardware RenderEffect blur on static glass (API 31+)"
@@ -394,13 +395,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(VaultColors.CatPhotos),
+                                .background(palette.catPhotos),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = contrastTintFor(palette.catPhotos),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -442,7 +443,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = "https://github.com/Tarunbuilds0151",
-                                color = VaultColors.CatPhotos,
+                                color = palette.accentPrimary,
                                 fontSize = 12.sp
                             )
                         }
@@ -497,10 +498,10 @@ private fun ThemeSegmentedSelector(
                     spotColor = palette.ambientShadow
                 )
                 .clip(CircleShape)
-                .background(if (palette.isDark) Color(0xFF283047) else Color.White, CircleShape)
+                .background(if (palette.isDark) Color(0xFF2B2B2B) else Color(0xFFF8F9FA), CircleShape)
                 .border(
                     1.dp,
-                    if (palette.isDark) Color(0x33FFFFFF) else Color.White,
+                    if (palette.isDark) Color(0x38FFFFFF) else Color(0xE6FFFFFF),
                     CircleShape
                 )
         )
@@ -694,7 +695,7 @@ private fun AppFontPickerSheet(
                             .verticalScroll(rememberScrollState())
                             .clip(rowGroupShape)
                             .background(
-                                if (palette.isDark) Color(0xFF1A1F2E).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f),
+                                if (palette.isDark) Color(0xFF181818).copy(alpha = 0.85f) else Color(0xFFF4F5F7).copy(alpha = 0.86f),
                                 rowGroupShape
                             )
                             .border(1.dp, palette.cardBorder, rowGroupShape)
@@ -709,7 +710,7 @@ private fun AppFontPickerSheet(
                                     .fillMaxWidth()
                                     .background(
                                         if (selected) {
-                                            VaultColors.CatPhotos.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                            palette.accentPrimary.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
                                         } else {
                                             Color.Transparent
                                         }
@@ -762,7 +763,7 @@ private fun AppFontPickerSheet(
                                         .size(24.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (selected) VaultColors.CatPhotos else Color.Transparent,
+                                            if (selected) palette.accentPrimary else Color.Transparent,
                                             CircleShape
                                         )
                                         .border(
@@ -776,7 +777,7 @@ private fun AppFontPickerSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
                                             contentDescription = "Selected",
-                                            tint = Color.White,
+                                            tint = contrastTintFor(palette.accentPrimary),
                                             modifier = Modifier.size(15.dp)
                                         )
                                     }
@@ -827,7 +828,7 @@ private fun SettingsToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = contrastTintFor(iconBg),
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -852,10 +853,10 @@ private fun SettingsToggleRow(
             enabled = enabled,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = VaultColors.CatPhotos,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = if (palette.isDark) Color(0xFF282F42) else Color(0xFFD5DBE7),
+                checkedThumbColor = contrastTintFor(palette.accentPrimary),
+                checkedTrackColor = palette.accentPrimary,
+                uncheckedThumbColor = if (palette.isDark) Color(0xFFB5B5B5) else Color.White,
+                uncheckedTrackColor = if (palette.isDark) Color(0xFF282828) else Color(0xFFC3C9D2),
                 uncheckedBorderColor = Color.Transparent
             )
         )

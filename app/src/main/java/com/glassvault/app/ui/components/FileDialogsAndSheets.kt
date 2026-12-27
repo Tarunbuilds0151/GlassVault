@@ -123,14 +123,14 @@ fun PermissionGateScreen(
                         modifier = Modifier
                             .size(72.dp)
                             .clip(CircleShape)
-                            .background(VaultColors.CatPhotos.copy(alpha = 0.14f), CircleShape)
-                            .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.28f), CircleShape),
+                            .background(palette.accentPrimary.copy(alpha = 0.14f), CircleShape)
+                            .border(1.dp, palette.accentPrimary.copy(alpha = 0.28f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LockOpen,
                             contentDescription = "Storage permission",
-                            tint = VaultColors.CatPhotos,
+                            tint = palette.accentPrimary,
                             modifier = Modifier.size(34.dp)
                         )
                     }
@@ -499,7 +499,7 @@ fun FileActionsSheet(
         SheetActionItem(
             icon = Icons.Rounded.DeleteOutline,
             label = "Delete",
-            tint = VaultColors.CatDocuments,
+            tint = palette.accentDanger,
             onClick = { dismissSheet(); onDelete() }
         )
         Spacer(Modifier.height(10.dp))
@@ -587,9 +587,9 @@ private fun GlassInputDialog(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = palette.textPrimary,
                     unfocusedTextColor = palette.textPrimary,
-                    focusedBorderColor = VaultColors.CatPhotos,
+                    focusedBorderColor = palette.accentPrimary,
                     unfocusedBorderColor = palette.cardBorder,
-                    cursorColor = VaultColors.CatPhotos
+                    cursorColor = palette.accentPrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -642,11 +642,16 @@ fun DeleteConfirmDialog(file: VaultFile, onDismiss: () -> Unit, onConfirm: () ->
                     modifier = Modifier
                         .liquidDropletPress(haptic = true, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(VaultColors.CatDocuments)
+                        .background(palette.accentDanger)
                         .clickable { onConfirm(); dismissDialog() }
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text(text = "Delete", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Delete",
+                        color = if (palette.isDark) Color(0xFF0A0A0A) else Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -686,7 +691,7 @@ fun FileDetailsDialog(file: VaultFile, dimensions: Pair<Int, Int>? = null, onDis
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = dismissDialog) {
-                    Text("Close", color = VaultColors.CatPhotos, fontWeight = FontWeight.SemiBold)
+                    Text("Close", color = palette.accentPrimary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -717,13 +722,13 @@ fun JunkCleanSheet(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(VaultColors.CatCache.copy(alpha = 0.16f)),
+                    .background(palette.catCache.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CleaningServices,
                     contentDescription = null,
-                    tint = VaultColors.CatCache,
+                    tint = palette.accentPrimary,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -751,7 +756,7 @@ fun JunkCleanSheet(
 
         if (isScanning) {
             Box(modifier = Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = VaultColors.CatPhotos)
+                CircularProgressIndicator(color = palette.accentPrimary)
             }
         } else if (result == null || result.totalCount == 0) {
             Box(
@@ -762,7 +767,7 @@ fun JunkCleanSheet(
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
             ) {
                 Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = VaultColors.AccentEmerald, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = palette.accentSuccess, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = "Your storage is clean! No residual cache, empty directories, or temp files found.",

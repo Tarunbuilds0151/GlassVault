@@ -33,8 +33,8 @@ enum class SortOrder(val label: String) {
 }
 
 enum class ThemeMode(val label: String) {
-    LIGHT("Light"),
-    DARK("Dark"),
+    LIGHT("Grey"),
+    DARK("Mono"),
     SYSTEM("System")
 }
 

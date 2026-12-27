@@ -99,6 +99,7 @@ import com.glassvault.app.ui.theme.GlassShimmerBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
+import com.glassvault.app.ui.theme.contrastTintFor
 import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.rubberBandOffset
 import com.glassvault.app.ui.theme.staggeredGlassReveal
@@ -187,13 +188,20 @@ fun CleanScreen(
 
     // Read precomputed category byte map from shared ViewModel StateFlow (zero disk scan on entry)
     val cachedBytes = state.cleanCategoryBytes
-    val binLayers = remember(cachedBytes) {
+    val binLayers = remember(
+        cachedBytes,
+        palette.catPhotos,
+        palette.catAudio,
+        palette.catVideos,
+        palette.catDocuments,
+        palette.catCache
+    ) {
         listOf(
-            StorageLayerSpec(FileCategory.PHOTOS, "Photos", VaultColors.CatPhotos, Icons.Rounded.PhotoLibrary, cachedBytes[FileCategory.PHOTOS] ?: 0L),
-            StorageLayerSpec(FileCategory.AUDIO, "Audio / Other", VaultColors.CatAudio, Icons.Rounded.MusicNote, cachedBytes[FileCategory.AUDIO] ?: 0L),
-            StorageLayerSpec(FileCategory.VIDEOS, "Videos", VaultColors.CatVideos, Icons.Rounded.Movie, cachedBytes[FileCategory.VIDEOS] ?: 0L),
-            StorageLayerSpec(FileCategory.DOCUMENTS, "Documents", VaultColors.CatDocuments, Icons.Rounded.Description, cachedBytes[FileCategory.DOCUMENTS] ?: 0L),
-            StorageLayerSpec(FileCategory.APKS_OTHER, "Cache", VaultColors.CatCache, Icons.Rounded.Cached, cachedBytes[FileCategory.APKS_OTHER] ?: 0L)
+            StorageLayerSpec(FileCategory.PHOTOS, "Photos", palette.catPhotos, Icons.Rounded.PhotoLibrary, cachedBytes[FileCategory.PHOTOS] ?: 0L),
+            StorageLayerSpec(FileCategory.AUDIO, "Audio / Other", palette.catAudio, Icons.Rounded.MusicNote, cachedBytes[FileCategory.AUDIO] ?: 0L),
+            StorageLayerSpec(FileCategory.VIDEOS, "Videos", palette.catVideos, Icons.Rounded.Movie, cachedBytes[FileCategory.VIDEOS] ?: 0L),
+            StorageLayerSpec(FileCategory.DOCUMENTS, "Documents", palette.catDocuments, Icons.Rounded.Description, cachedBytes[FileCategory.DOCUMENTS] ?: 0L),
+            StorageLayerSpec(FileCategory.APKS_OTHER, "Cache", palette.catCache, Icons.Rounded.Cached, cachedBytes[FileCategory.APKS_OTHER] ?: 0L)
         )
     }
 
@@ -449,7 +457,7 @@ private fun StorageBinChartHero(
         val norm = raw.sum().coerceAtLeast(0.001f)
         raw.map { it / norm }
     }
-    val topWaveColor = activeLayers.firstOrNull()?.color ?: VaultColors.CatPhotos
+    val topWaveColor = activeLayers.firstOrNull()?.color ?: palette.catPhotos
 
     var dragAccumulatedProgress by remember { mutableFloatStateOf(morphProgress) }
 
@@ -490,10 +498,10 @@ private fun StorageBinChartHero(
         val surfaceY = (cupBottomY - usableFillHeight).coerceIn(cupTopY + rimRy, cupBottomY)
 
         // Pre-remembered brushes keyed only on geometry & theme polarity (never recreated at 60fps!)
-        val baseShadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.14f)
-        val interiorTop = if (palette.isDark) Color(0x442B3554) else Color(0xCCFFFFFF)
-        val interiorBottom = if (palette.isDark) Color(0x66151B2E) else Color(0xB8D9E0EE)
-        val rimStrokeColor = if (palette.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.96f)
+        val baseShadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF14171D).copy(alpha = 0.18f)
+        val interiorTop = if (palette.isDark) Color(0x40262626) else Color(0xCCF3F4F6)
+        val interiorBottom = if (palette.isDark) Color(0x66121212) else Color(0xB8CDD2DB)
+        val rimStrokeColor = if (palette.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.90f)
         val tickColor = palette.textPrimary.copy(alpha = 0.28f)
         val dotColor = palette.textPrimary.copy(alpha = 0.50f)
 
@@ -534,9 +542,9 @@ private fun StorageBinChartHero(
                 endX = cupCenterX + topHalfW * 0.60f
             )
         }
-        val topRimBrush = remember(cupTopY, rimRy, interiorTop) {
+        val topRimBrush = remember(cupTopY, rimRy, interiorTop, palette.isDark) {
             Brush.verticalGradient(
-                colors = listOf(interiorTop, Color(0x44DCE2EE)),
+                colors = listOf(interiorTop, if (palette.isDark) Color(0x33FFFFFF) else Color(0x44CFD4DC)),
                 startY = cupTopY,
                 endY = cupTopY + rimRy * 2f
             )
@@ -830,10 +838,10 @@ private fun BinChartSegmentedToggle(
                     spotColor = palette.ambientShadow
                 )
                 .clip(CircleShape)
-                .background(if (palette.isDark) Color(0xFF283047) else Color.White, CircleShape)
+                .background(if (palette.isDark) Color(0xFF2B2B2B) else Color(0xFFF8F9FA), CircleShape)
                 .border(
                     1.dp,
-                    if (palette.isDark) Color(0x33FFFFFF) else Color.White,
+                    if (palette.isDark) Color(0x38FFFFFF) else Color(0xE6FFFFFF),
                     CircleShape
                 )
         )
@@ -904,7 +912,7 @@ private fun CategoryRowItem(
             Icon(
                 imageVector = spec.icon,
                 contentDescription = spec.label,
-                tint = Color.White,
+                tint = contrastTintFor(spec.color),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -1002,7 +1010,7 @@ private fun ClearCachePrimaryCta(
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = VaultColors.AccentEmerald,
+                            tint = palette.ctaText,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(8.dp))

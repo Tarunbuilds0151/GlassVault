@@ -214,8 +214,8 @@ fun HomeScreen(
                     ) { dark ->
                         Icon(
                             imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                            contentDescription = if (dark) "Switch to Light theme" else "Switch to Dark theme",
-                            tint = if (dark) Color(0xFFFFD166) else palette.iconPrimary,
+                            contentDescription = if (dark) "Switch to Grey theme" else "Switch to Mono theme",
+                            tint = palette.iconPrimary,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -488,14 +488,21 @@ private fun AvailableSpaceHeroCard(
         phase
     }
 
-    val orderedSegments = remember(categories) {
+    val orderedSegments = remember(
+        categories,
+        palette.catPhotos,
+        palette.catAudio,
+        palette.catVideos,
+        palette.catDocuments,
+        palette.catCache
+    ) {
         val byCat = categories.associateBy { it.category }
         val specs = listOf(
-            FileCategory.PHOTOS to VaultColors.CatPhotos,
-            FileCategory.AUDIO to VaultColors.CatAudio,
-            FileCategory.VIDEOS to VaultColors.CatVideos,
-            FileCategory.DOCUMENTS to VaultColors.CatDocuments,
-            FileCategory.APKS_OTHER to VaultColors.CatCache
+            FileCategory.PHOTOS to palette.catPhotos,
+            FileCategory.AUDIO to palette.catAudio,
+            FileCategory.VIDEOS to palette.catVideos,
+            FileCategory.DOCUMENTS to palette.catDocuments,
+            FileCategory.APKS_OTHER to palette.catCache
         )
         val totalMeasured = specs.sumOf { (cat, _) -> byCat[cat]?.totalBytes ?: 0L }.coerceAtLeast(1L)
         specs.mapNotNull { (cat, color) ->
@@ -505,7 +512,7 @@ private fun AvailableSpaceHeroCard(
     }
 
     val orbColorPrimary = palette.heroGlow
-    val orbColorSecondary = VaultColors.CatAudio.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
+    val orbColorSecondary = palette.catAudio.copy(alpha = if (palette.isDark) 0.12f else 0.08f)
 
     StackedGlassHeroCard(
         modifier = modifier,
@@ -545,14 +552,14 @@ private fun AvailableSpaceHeroCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (palette.isDark) Color(0xFF202638) else Color(0xFFF0F3F8))
+                        .background(if (palette.isDark) Color(0xFF1A1A1A) else Color(0xFFE4E7EC))
                         .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
-                        tint = VaultColors.CatPhotos,
+                        tint = palette.accentPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                     Box(
@@ -561,8 +568,8 @@ private fun AvailableSpaceHeroCard(
                             .padding(7.dp)
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(VaultColors.CatPhotos)
-                            .border(1.dp, Color.White, CircleShape)
+                            .background(palette.accentPrimary)
+                            .border(1.dp, if (palette.isDark) Color(0xFF0A0A0A) else Color.White, CircleShape)
                     )
                 }
 
@@ -608,7 +615,7 @@ private fun AvailableSpaceHeroCard(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .background(VaultColors.CatPhotos, CircleShape)
+                                            .background(palette.accentPrimary, CircleShape)
                                     )
                                 } else {
                                     orderedSegments.forEach { (weight, color) ->

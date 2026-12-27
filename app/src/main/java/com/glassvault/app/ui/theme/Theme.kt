@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.glassvault.app.model.ThemeMode
@@ -64,111 +65,133 @@ data class GlassPalette(
     val sheetScrim: Color,
     val shimmerBase: Color,
     val shimmerHighlight: Color,
-    val heroGlow: Color
+    val heroGlow: Color,
+    val accentPrimary: Color,
+    val accentSuccess: Color,
+    val accentDanger: Color,
+    val catPhotos: Color,
+    val catAudio: Color,
+    val catVideos: Color,
+    val catDocuments: Color,
+    val catCache: Color
 )
 
-object VaultColors {
-    // Vibrant Translucent iOS Category Palette
-    val CatPhotos = Color(0xFF38A1FF)         // Sky Azure
-    val CatAudio = Color(0xFF6366F1)          // Periwinkle Indigo
-    val CatVideos = Color(0xFFC04CFD)         // Vivid Purple
-    val CatDocuments = Color(0xFFF43F5E)      // Coral Red
-    val CatCache = Color(0xFFFB923C)          // Warm Amber
-    val AccentEmerald = Color(0xFF10B981)
-    val PhotoBackdrop = Color(0xFF0A0A0C)
+fun contrastTintFor(background: Color): Color =
+    if (background.luminance() > 0.45f) Color(0xFF0A0A0A) else Color.White
 
+object VaultColors {
+    val PhotoBackdrop = Color(0xFF050505)
+
+    // Titanium Grey Theme (Main / Light mode)
     val LightStudio = GlassPalette(
         isDark = false,
-        canvas = Color(0xFFECEFF5),
-        canvasGlowPrimary = Color(0xFFFFFFFF),
-        canvasGlowSecondary = Color(0x99F8FAFF),
-        cardBg = Color(0xFFFFFFFF),
-        cardBorder = Color(0xFFD8DFEB),
-        divider = Color(0xFFE6EAF2),
-        glassTopFill = Color(0xE8FFFFFF),
-        glassBottomFill = Color(0xD4FFFFFF),
-        glassSheen = Color(0xF5FFFFFF),
-        glassRimBright = Color(0xFFFFFFFF),
-        glassRimDim = Color(0xB8D8DFEB),
-        glassRefractionBottom = Color(0x66C7D1E2),
-        dockTopFill = Color(0xB8FFFFFF),       // #FFFFFF @ 72%
-        dockBottomFill = Color(0xAEF7F9FD),
-        dockIndicatorBg = Color(0xFFFFFFFF),
+        canvas = Color(0xFFDDE0E5),
+        canvasGlowPrimary = Color(0xFFECEEF1),
+        canvasGlowSecondary = Color(0x99CFD3DA),
+        cardBg = Color(0xFFF0F2F5),
+        cardBorder = Color(0xFFC5CAD2),
+        divider = Color(0xFFD4D8DF),
+        glassTopFill = Color(0xE6EEF0F3),
+        glassBottomFill = Color(0xD8E2E5EA),
+        glassSheen = Color(0xCCFFFFFF),
+        glassRimBright = Color(0xE6FFFFFF),
+        glassRimDim = Color(0xFFBFC5CE),
+        glassRefractionBottom = Color(0x529EA6B3),
+        dockTopFill = Color(0xCCF2F3F6),
+        dockBottomFill = Color(0xC2DFE3E9),
+        dockIndicatorBg = Color(0xFFF8F9FA),
         dockIndicatorRimTop = Color(0xFFFFFFFF),
-        dockIndicatorRimBottom = Color(0x99D8DFEB),
-        dockShadow = Color(0x1A0F172A),
-        ambientShadow = Color(0x140F172A),     // ~8% soft diffused shadow
-        segmentedTrack = Color(0xFFE1E5EE),
-        textPrimary = Color(0xFF111318),
-        textSecondary = Color(0xFF424754),
-        textMuted = Color(0xFF6B7280),
-        iconPrimary = Color(0xFF16181F),
-        iconMuted = Color(0xFF8C94A3),
-        ctaBgTop = Color(0xFF282A31),
-        ctaBgBottom = Color(0xFF14151A),
-        ctaText = Color(0xFFFFFFFF),
-        ctaBorder = Color(0x28FFFFFF),
-        folderBackTop = Color(0xFFDDE1E8),
-        folderBackBottom = Color(0xFFCCD2DC),
-        folderPocketTop = Color(0xFAFFFFFF),
-        folderPocketBottom = Color(0xECF3F5F8),
-        folderLipHighlight = Color(0xFFFFFFFF),
-        folderSheetNeutral = Color(0xF5FFFFFF),
-        progressTrack = Color(0xFFE1E6F0),
-        sheetTopFill = Color(0xFAFFFFFF),
-        sheetBottomFill = Color(0xF2F3F5FA),
-        sheetHandle = Color(0xFFCBD2E0),
-        sheetScrim = Color(0x470F172A),
-        shimmerBase = Color(0xFFE2E6EF),
-        shimmerHighlight = Color(0xFFF9FAFD),
-        heroGlow = Color(0x2038A1FF)
+        dockIndicatorRimBottom = Color(0xB8C5CBD4),
+        dockShadow = Color(0x2614171D),
+        ambientShadow = Color(0x1F14171D),
+        segmentedTrack = Color(0xFFCFD3DA),
+        textPrimary = Color(0xFF14161A),
+        textSecondary = Color(0xFF3F444D),
+        textMuted = Color(0xFF606670),
+        iconPrimary = Color(0xFF181A1F),
+        iconMuted = Color(0xFF727882),
+        ctaBgTop = Color(0xFF2E3138),
+        ctaBgBottom = Color(0xFF17191D),
+        ctaText = Color(0xFFF5F6F8),
+        ctaBorder = Color(0x2BFFFFFF),
+        folderBackTop = Color(0xFFC8CDD6),
+        folderBackBottom = Color(0xFFB7BDC7),
+        folderPocketTop = Color(0xF5F3F4F6),
+        folderPocketBottom = Color(0xECE5E8ED),
+        folderLipHighlight = Color(0xE6FFFFFF),
+        folderSheetNeutral = Color(0xEDF0F2F5),
+        progressTrack = Color(0xFFCFD4DC),
+        sheetTopFill = Color(0xF7F1F2F4),
+        sheetBottomFill = Color(0xF2E2E5EA),
+        sheetHandle = Color(0xFFB5BBC4),
+        sheetScrim = Color(0x52121418),
+        shimmerBase = Color(0xFFD2D6DD),
+        shimmerHighlight = Color(0xFFEBEDF1),
+        heroGlow = Color(0x245C6470),
+        accentPrimary = Color(0xFF2F343D),
+        accentSuccess = Color(0xFF454C58),
+        accentDanger = Color(0xFF25282E),
+        catPhotos = Color(0xFF2B2F36),
+        catAudio = Color(0xFF4D5460),
+        catVideos = Color(0xFF6E7684),
+        catDocuments = Color(0xFF8F97A4),
+        catCache = Color(0xFFB2B8C2)
     )
 
+    // Pure Monochromatic Dark Theme
     val ObsidianDark = GlassPalette(
         isDark = true,
-        canvas = Color(0xFF07080D),
-        canvasGlowPrimary = Color(0xFF131C3A),
-        canvasGlowSecondary = Color(0xFF11182F),
-        cardBg = Color(0xD1151926),            // #151926 @ 82%
-        cardBorder = Color(0x29FFFFFF),        // White @ 16%
-        divider = Color(0x14FFFFFF),
-        glassTopFill = Color(0xD91A1F30),
-        glassBottomFill = Color(0xD1121624),
-        glassSheen = Color(0x24FFFFFF),
-        glassRimBright = Color(0x29FFFFFF),    // White @ 16%
-        glassRimDim = Color(0x0AFFFFFF),       // White @ 4%
-        glassRefractionBottom = Color(0x14FFFFFF),
-        dockTopFill = Color(0xB81B2030),       // #1B2030 @ 72%
-        dockBottomFill = Color(0xB8111522),
-        dockIndicatorBg = Color(0x30FFFFFF),
-        dockIndicatorRimTop = Color(0x4DFFFFFF),
-        dockIndicatorRimBottom = Color(0x10FFFFFF),
-        dockShadow = Color(0x99000000),
-        ambientShadow = Color(0x66000000),
-        segmentedTrack = Color(0xFF181D2B),
+        canvas = Color(0xFF050505),
+        canvasGlowPrimary = Color(0xFF1A1A1A),
+        canvasGlowSecondary = Color(0xFF121212),
+        cardBg = Color(0xD9121212),
+        cardBorder = Color(0x2BFFFFFF),
+        divider = Color(0x18FFFFFF),
+        glassTopFill = Color(0xDF181818),
+        glassBottomFill = Color(0xD90E0E0E),
+        glassSheen = Color(0x29FFFFFF),
+        glassRimBright = Color(0x38FFFFFF),
+        glassRimDim = Color(0x0DFFFFFF),
+        glassRefractionBottom = Color(0x1AFFFFFF),
+        dockTopFill = Color(0xC2171717),
+        dockBottomFill = Color(0xC20C0C0C),
+        dockIndicatorBg = Color(0x2EFFFFFF),
+        dockIndicatorRimTop = Color(0x52FFFFFF),
+        dockIndicatorRimBottom = Color(0x14FFFFFF),
+        dockShadow = Color(0xB3000000),
+        ambientShadow = Color(0x80000000),
+        segmentedTrack = Color(0xFF151515),
         textPrimary = Color(0xFFFFFFFF),
-        textSecondary = Color(0xFFC2C8D8),
-        textMuted = Color(0xFF8E94A5),
+        textSecondary = Color(0xFFD0D0D0),
+        textMuted = Color(0xFF8C8C8C),
         iconPrimary = Color(0xFFFFFFFF),
-        iconMuted = Color(0xFF7B8296),
+        iconMuted = Color(0xFF7A7A7A),
         ctaBgTop = Color(0xFFFFFFFF),
-        ctaBgBottom = Color(0xFFE7EBF3),
-        ctaText = Color(0xFF111318),
-        ctaBorder = Color(0x40FFFFFF),
-        folderBackTop = Color(0xFF282B34),
-        folderBackBottom = Color(0xFF1B1E25),
-        folderPocketTop = Color(0xF020232B),
-        folderPocketBottom = Color(0xF013151B),
-        folderLipHighlight = Color(0x5CE8ECF5),
-        folderSheetNeutral = Color(0x3DE8ECF4),
-        progressTrack = Color(0xFF23293B),
-        sheetTopFill = Color(0xF5151A28),
-        sheetBottomFill = Color(0xFA0C0F19),
-        sheetHandle = Color(0x47FFFFFF),
-        sheetScrim = Color(0x99000000),
-        shimmerBase = Color(0xFF161B29),
-        shimmerHighlight = Color(0xFF22293D),
-        heroGlow = Color(0x3038A1FF)
+        ctaBgBottom = Color(0xFFE0E0E0),
+        ctaText = Color(0xFF080808),
+        ctaBorder = Color(0x55FFFFFF),
+        folderBackTop = Color(0xFF262626),
+        folderBackBottom = Color(0xFF181818),
+        folderPocketTop = Color(0xF21D1D1D),
+        folderPocketBottom = Color(0xF2101010),
+        folderLipHighlight = Color(0x5CFFFFFF),
+        folderSheetNeutral = Color(0x3DFFFFFF),
+        progressTrack = Color(0xFF242424),
+        sheetTopFill = Color(0xF7141414),
+        sheetBottomFill = Color(0xFA0A0A0A),
+        sheetHandle = Color(0x4DFFFFFF),
+        sheetScrim = Color(0xA6000000),
+        shimmerBase = Color(0xFF141414),
+        shimmerHighlight = Color(0xFF242424),
+        heroGlow = Color(0x26FFFFFF),
+        accentPrimary = Color(0xFFFFFFFF),
+        accentSuccess = Color(0xFFD4D4D4),
+        accentDanger = Color(0xFFA8A8A8),
+        catPhotos = Color(0xFFF2F2F2),
+        catAudio = Color(0xFFC7C7C7),
+        catVideos = Color(0xFF969696),
+        catDocuments = Color(0xFF666666),
+        catCache = Color(0xFF3E3E3E)
     )
 }
 
@@ -204,6 +227,14 @@ private fun animatePalette(target: GlassPalette): GlassPalette {
     val ctaText by animateColorAsState(target.ctaText, spec, label = "cCtaTxt")
     val track by animateColorAsState(target.segmentedTrack, spec, label = "cTrack")
     val progressTrack by animateColorAsState(target.progressTrack, spec, label = "cProg")
+    val accentPrimary by animateColorAsState(target.accentPrimary, spec, label = "cAccP")
+    val accentSuccess by animateColorAsState(target.accentSuccess, spec, label = "cAccS")
+    val accentDanger by animateColorAsState(target.accentDanger, spec, label = "cAccD")
+    val catPhotos by animateColorAsState(target.catPhotos, spec, label = "cCatPh")
+    val catAudio by animateColorAsState(target.catAudio, spec, label = "cCatAu")
+    val catVideos by animateColorAsState(target.catVideos, spec, label = "cCatVi")
+    val catDocuments by animateColorAsState(target.catDocuments, spec, label = "cCatDo")
+    val catCache by animateColorAsState(target.catCache, spec, label = "cCatCa")
 
     return target.copy(
         canvas = canvas,
@@ -226,7 +257,15 @@ private fun animatePalette(target: GlassPalette): GlassPalette {
         ctaBgBottom = ctaBot,
         ctaText = ctaText,
         segmentedTrack = track,
-        progressTrack = progressTrack
+        progressTrack = progressTrack,
+        accentPrimary = accentPrimary,
+        accentSuccess = accentSuccess,
+        accentDanger = accentDanger,
+        catPhotos = catPhotos,
+        catAudio = catAudio,
+        catVideos = catVideos,
+        catDocuments = catDocuments,
+        catCache = catCache
     )
 }
 
@@ -258,31 +297,31 @@ fun GlassVaultTheme(
 
     val colorScheme = if (isDark) {
         darkColorScheme(
-            primary = VaultColors.CatPhotos,
-            onPrimary = Color.White,
-            secondary = VaultColors.CatAudio,
-            onSecondary = Color.White,
+            primary = palette.accentPrimary,
+            onPrimary = Color(0xFF0A0A0A),
+            secondary = palette.catAudio,
+            onSecondary = Color(0xFF0A0A0A),
             background = palette.canvas,
             onBackground = palette.textPrimary,
             surface = palette.cardBg,
             onSurface = palette.textPrimary,
-            surfaceVariant = Color(0xFF1D2233),
+            surfaceVariant = Color(0xFF1A1A1A),
             onSurfaceVariant = palette.textMuted,
-            error = VaultColors.CatDocuments
+            error = palette.accentDanger
         )
     } else {
         lightColorScheme(
             primary = palette.ctaBgBottom,
             onPrimary = Color.White,
-            secondary = VaultColors.CatPhotos,
+            secondary = palette.accentPrimary,
             onSecondary = Color.White,
             background = palette.canvas,
             onBackground = palette.textPrimary,
             surface = palette.cardBg,
             onSurface = palette.textPrimary,
-            surfaceVariant = Color(0xFFE3E7F0),
+            surfaceVariant = Color(0xFFD2D6DD),
             onSurfaceVariant = palette.textMuted,
-            error = VaultColors.CatDocuments
+            error = palette.accentDanger
         )
     }
 

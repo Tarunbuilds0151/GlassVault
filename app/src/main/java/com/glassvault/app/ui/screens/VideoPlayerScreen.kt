@@ -549,7 +549,7 @@ fun VideoPlayerScreen(
                         },
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
-                            activeTrackColor = VaultColors.CatPhotos,
+                            activeTrackColor = Color.White,
                             inactiveTrackColor = Color.White.copy(alpha = 0.24f)
                         ),
                         modifier = Modifier.fillMaxWidth()

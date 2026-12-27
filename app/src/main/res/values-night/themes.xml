@@ -6,5 +6,5 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <color name="obsidian_canvas">#07080D</color>
+    <color name="obsidian_canvas">#050505</color>
 </resources>

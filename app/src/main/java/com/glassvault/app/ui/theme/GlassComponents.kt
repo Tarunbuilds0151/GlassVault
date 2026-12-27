@@ -317,10 +317,10 @@ fun StackedGlassHeroCard(
                 .padding(top = 6.dp)
                 .glassSurface(
                     shape = stripShape,
-                    topColor = if (palette.isDark) Color(0x66111626) else Color(0x99DFE5F0),
-                    bottomColor = if (palette.isDark) Color(0x4D0B0E1A) else Color(0x80CFD8E8),
-                    rimBright = if (palette.isDark) Color(0x20FFFFFF) else Color(0xE6FFFFFF),
-                    rimDim = if (palette.isDark) Color(0x08FFFFFF) else Color(0x80CBD4E4)
+                    topColor = if (palette.isDark) Color(0x66121212) else Color(0x99CFD4DC),
+                    bottomColor = if (palette.isDark) Color(0x4D0A0A0A) else Color(0x80C1C7D0),
+                    rimBright = if (palette.isDark) Color(0x22FFFFFF) else Color(0xCCFFFFFF),
+                    rimDim = if (palette.isDark) Color(0x08FFFFFF) else Color(0x80BFC5CE)
                 )
         )
         // First translucent lip peeking below hero
@@ -332,10 +332,10 @@ fun StackedGlassHeroCard(
                 .height(20.dp)
                 .glassSurface(
                     shape = stripShape,
-                    topColor = if (palette.isDark) Color(0x99182038) else Color(0xCCF0F3F9),
-                    bottomColor = if (palette.isDark) Color(0x7A101526) else Color(0xB8E2E7F2),
-                    rimBright = if (palette.isDark) Color(0x29FFFFFF) else Color(0xFFFFFFFF),
-                    rimDim = if (palette.isDark) Color(0x0AFFFFFF) else Color(0x99CFD7E6)
+                    topColor = if (palette.isDark) Color(0x991A1A1A) else Color(0xCCE5E8ED),
+                    bottomColor = if (palette.isDark) Color(0x7A101010) else Color(0xB8D5DAE2),
+                    rimBright = if (palette.isDark) Color(0x2EFFFFFF) else Color(0xE6FFFFFF),
+                    rimDim = if (palette.isDark) Color(0x0BFFFFFF) else Color(0x99C3C9D2)
                 )
         )
         // Main hero container
@@ -351,9 +351,9 @@ fun StackedGlassHeroCard(
                 )
                 .glassSurface(
                     shape = shape,
-                    topColor = if (palette.isDark) Color(0xE81A2238) else Color(0xFFFFFFFF),
-                    bottomColor = if (palette.isDark) Color(0xE6111626) else Color(0xF8F9FBFF),
-                    rimBright = if (palette.isDark) Color(0x38FFFFFF) else Color(0xFFFFFFFF),
+                    topColor = if (palette.isDark) Color(0xEB181818) else Color(0xFFF3F4F6),
+                    bottomColor = if (palette.isDark) Color(0xE80F0F0F) else Color(0xFFE7EAEE),
+                    rimBright = if (palette.isDark) Color(0x3DFFFFFF) else Color(0xF0FFFFFF),
                     rimDim = palette.cardBorder,
                     innerSheen = palette.glassSheen,
                     refractionBottom = palette.glassRefractionBottom
@@ -449,9 +449,9 @@ fun GlassSearchBar(
                         width = 1.25.dp,
                         brush = Brush.horizontalGradient(
                             listOf(
-                                VaultColors.CatPhotos.copy(alpha = glowAlpha),
-                                VaultColors.CatAudio.copy(alpha = glowAlpha * 0.7f),
-                                VaultColors.CatPhotos.copy(alpha = glowAlpha * 0.55f)
+                                palette.accentPrimary.copy(alpha = glowAlpha),
+                                palette.catVideos.copy(alpha = glowAlpha * 0.7f),
+                                palette.accentPrimary.copy(alpha = glowAlpha * 0.55f)
                             )
                         ),
                         shape = RoundedCornerShape(16.dp)
@@ -462,7 +462,7 @@ fun GlassSearchBar(
             ),
         shape = RoundedCornerShape(16.dp),
         topColor = palette.cardBg,
-        bottomColor = if (palette.isDark) Color(0xCC131726) else Color(0xF5FBFBFD),
+        bottomColor = if (palette.isDark) Color(0xCC0E0E0E) else Color(0xF5E8EAEE),
         rimBright = palette.glassRimBright,
         rimDim = palette.cardBorder,
         shadowElevation = 9.dp
@@ -494,7 +494,7 @@ fun GlassSearchBar(
                         fontFamily = LocalTextStyle.current.fontFamily
                     ),
                     cursorBrush = Brush.verticalGradient(
-                        listOf(VaultColors.CatPhotos, palette.textPrimary)
+                        listOf(palette.accentPrimary, palette.textPrimary)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -532,7 +532,7 @@ fun GlassSearchBar(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Search",
-                    tint = if (isFocused) VaultColors.CatPhotos else palette.textMuted,
+                    tint = if (isFocused) palette.accentPrimary else palette.textMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -603,11 +603,11 @@ fun FloatingLiquidDock(
     val selectedIndex = tabs.indexOfFirst { it.first == currentTab }.coerceAtLeast(0)
     var isDraggingTabs by remember { mutableStateOf(false) }
 
-    val dockOuterShadow = if (palette.isDark) Color(0xCC000000) else Color(0x240F172A)
-    val dockContactShadow = if (palette.isDark) Color(0xE6000000) else Color(0x360F172A)
-    val dockRimBright = if (palette.isDark) Color(0x66FFFFFF) else Color(0xFFFFFFFF)
-    val dockRimDim = if (palette.isDark) Color(0x1CFFFFFF) else Color(0xCCD0D7E5)
-    val dockBottomBevel = if (palette.isDark) Color(0x7A000000) else Color(0x2E1E293B)
+    val dockOuterShadow = if (palette.isDark) Color(0xCC000000) else Color(0x2814171D)
+    val dockContactShadow = if (palette.isDark) Color(0xE6000000) else Color(0x3814171D)
+    val dockRimBright = if (palette.isDark) Color(0x66FFFFFF) else Color(0xF5FFFFFF)
+    val dockRimDim = if (palette.isDark) Color(0x1EFFFFFF) else Color(0xCCB9C0CC)
+    val dockBottomBevel = if (palette.isDark) Color(0x80000000) else Color(0x331B1E24)
 
     Row(
         modifier = modifier
@@ -649,7 +649,7 @@ fun FloatingLiquidDock(
                         bottomColor = palette.dockBottomFill,
                         rimBright = dockRimBright,
                         rimDim = dockRimDim,
-                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xFAFFFFFF),
+                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xE6FFFFFF),
                         refractionBottom = dockBottomBevel
                     )
             ) {
@@ -667,7 +667,7 @@ fun FloatingLiquidDock(
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.28f),
+                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.24f),
                                         Color.Transparent
                                     )
                                 )
@@ -829,7 +829,7 @@ fun FloatingLiquidDock(
                         bottomColor = palette.dockBottomFill,
                         rimBright = dockRimBright,
                         rimDim = dockRimDim,
-                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xFAFFFFFF),
+                        innerSheen = if (palette.isDark) Color(0x40FFFFFF) else Color(0xE6FFFFFF),
                         refractionBottom = dockBottomBevel
                     )
                     .liquidDropletPress(
@@ -855,7 +855,7 @@ fun FloatingLiquidDock(
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.28f),
+                                        Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.24f),
                                         Color.Transparent
                                     )
                                 )
@@ -885,10 +885,10 @@ fun MacOsGlassFolderCard(
     val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val (accentColor, iconVector) = when (folder.key) {
-        QuickFolderKey.DOWNLOADS -> VaultColors.CatPhotos to Icons.Rounded.Folder
-        QuickFolderKey.DOCUMENTS -> VaultColors.CatDocuments to Icons.Rounded.Description
-        QuickFolderKey.PICTURES -> VaultColors.CatAudio to Icons.Rounded.Image
-        QuickFolderKey.VIDEOS -> VaultColors.CatVideos to Icons.Rounded.Movie
+        QuickFolderKey.DOWNLOADS -> palette.catPhotos to Icons.Rounded.Folder
+        QuickFolderKey.DOCUMENTS -> palette.catDocuments to Icons.Rounded.Description
+        QuickFolderKey.PICTURES -> palette.catAudio to Icons.Rounded.Image
+        QuickFolderKey.VIDEOS -> palette.catVideos to Icons.Rounded.Movie
     }
 
     var isPressed by remember { mutableStateOf(false) }
@@ -902,9 +902,9 @@ fun MacOsGlassFolderCard(
     val pocketPath = remember { Path() }
     val cardShape = remember { RoundedCornerShape(20.dp) }
     val strokeOneDp = remember { 1.dp }
-    val backBorderColor = if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFC2C9D4)
-    val sheet1TopColor = if (palette.isDark) Color(0x40D9DEE8) else Color(0xFFE9ECF2)
-    val sheet1BottomColor = if (palette.isDark) Color(0x1C9EA6B5) else Color(0xFFF6F7FA)
+    val backBorderColor = if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFB5BBC5)
+    val sheet1TopColor = if (palette.isDark) Color(0x3DFFFFFF) else Color(0xFFDADEE5)
+    val sheet1BottomColor = if (palette.isDark) Color(0x18FFFFFF) else Color(0xFFECEEF2)
 
     Box(
         modifier = modifier
@@ -964,7 +964,7 @@ fun MacOsGlassFolderCard(
                 style = Stroke(width = strokeOneDp.toPx())
             )
 
-            // Sheet 1 (neutral frosted silver/obsidian inner sheet peeking out)
+            // Sheet 1 (neutral frosted silver/charcoal inner sheet peeking out)
             val sheet1Top = (10.dp.toPx() + liftPx * 1.15f).coerceAtLeast(3.dp.toPx())
             drawRoundRect(
                 brush = Brush.verticalGradient(
@@ -975,7 +975,7 @@ fun MacOsGlassFolderCard(
                 cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
             )
 
-            // Sheet 2 (frosted neutral white/charcoal inner sheet)
+            // Sheet 2 (frosted neutral inner sheet)
             val sheet2Top = (19.dp.toPx() + liftPx).coerceAtLeast(8.dp.toPx())
             drawRoundRect(
                 color = palette.folderSheetNeutral,
@@ -1107,7 +1107,7 @@ fun FileIconTile(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(if (palette.isDark) Color(0xFF1E222B) else Color(0xFFEEF1F6))
+                .background(if (palette.isDark) Color(0xFF1A1A1A) else Color(0xFFE3E6EC))
                 .border(1.dp, palette.cardBorder, shape),
             contentAlignment = Alignment.Center
         ) {
@@ -1152,32 +1152,42 @@ fun FileIconTile(
             }
         }
     } else {
-        val (icon, tint) = remember(file.path, file.isDirectory, file.extension) {
+        val (icon, tint) = remember(
+            file.path,
+            file.isDirectory,
+            file.extension,
+            palette.catPhotos,
+            palette.catAudio,
+            palette.catVideos,
+            palette.catDocuments,
+            palette.catCache,
+            palette.accentSuccess
+        ) {
             if (file.isDirectory) {
-                Icons.Rounded.Folder to VaultColors.CatPhotos
+                Icons.Rounded.Folder to palette.catPhotos
             } else {
                 when {
-                    file.extension == "pdf" -> Icons.Rounded.PictureAsPdf to VaultColors.CatDocuments
-                    file.extension in setOf("xls", "xlsx", "csv", "ods") -> Icons.Rounded.TableChart to VaultColors.AccentEmerald
-                    file.extension in setOf("ppt", "pptx", "odp") -> Icons.Rounded.Slideshow to VaultColors.CatCache
-                    file.extension == "apk" -> Icons.Rounded.Android to VaultColors.AccentEmerald
-                    file.extension in setOf("zip", "rar", "7z", "tar", "gz") -> Icons.Rounded.FolderZip to VaultColors.CatCache
-                    file.category == FileCategory.DOCUMENTS -> Icons.Rounded.Description to VaultColors.CatDocuments
-                    file.category == FileCategory.VIDEOS -> Icons.Rounded.Movie to VaultColors.CatVideos
-                    file.category == FileCategory.AUDIO -> Icons.Rounded.MusicNote to VaultColors.CatAudio
-                    else -> Icons.AutoMirrored.Rounded.InsertDriveFile to VaultColors.CatAudio
+                    file.extension == "pdf" -> Icons.Rounded.PictureAsPdf to palette.catDocuments
+                    file.extension in setOf("xls", "xlsx", "csv", "ods") -> Icons.Rounded.TableChart to palette.accentSuccess
+                    file.extension in setOf("ppt", "pptx", "odp") -> Icons.Rounded.Slideshow to palette.catCache
+                    file.extension == "apk" -> Icons.Rounded.Android to palette.accentSuccess
+                    file.extension in setOf("zip", "rar", "7z", "tar", "gz") -> Icons.Rounded.FolderZip to palette.catCache
+                    file.category == FileCategory.DOCUMENTS -> Icons.Rounded.Description to palette.catDocuments
+                    file.category == FileCategory.VIDEOS -> Icons.Rounded.Movie to palette.catVideos
+                    file.category == FileCategory.AUDIO -> Icons.Rounded.MusicNote to palette.catAudio
+                    else -> Icons.AutoMirrored.Rounded.InsertDriveFile to palette.catAudio
                 }
             }
         }
         val tileBg = if (file.isDirectory) {
-            if (palette.isDark) Color(0xFF1F232C) else Color(0xFFF2F4F8)
+            if (palette.isDark) Color(0xFF1A1A1A) else Color(0xFFE5E8ED)
         } else {
-            tint.copy(alpha = if (palette.isDark) 0.20f else 0.13f)
+            tint.copy(alpha = if (palette.isDark) 0.16f else 0.14f)
         }
         val tileBorder = if (file.isDirectory) {
             palette.cardBorder
         } else {
-            tint.copy(alpha = if (palette.isDark) 0.34f else 0.24f)
+            tint.copy(alpha = if (palette.isDark) 0.30f else 0.26f)
         }
         Box(
             modifier = modifier
