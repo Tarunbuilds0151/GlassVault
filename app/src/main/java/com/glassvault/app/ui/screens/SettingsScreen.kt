@@ -1,18 +1,27 @@
 package com.glassvault.app.ui.screens
 
 import android.os.Build
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
@@ -32,30 +42,42 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glassvault.app.model.ThemeMode
 import com.glassvault.app.ui.VaultUiState
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.GlassSurfaceBox
+import com.glassvault.app.ui.theme.LocalReducedMotion
+import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
-import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 
 @Composable
 fun SettingsScreen(
     state: VaultUiState,
     onOpenPermissionSettings: () -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
     onToggleShowHidden: (Boolean) -> Unit,
     onToggleEnhancedBlur: (Boolean) -> Unit
 ) {
+    val palette = GlassColors
     val uriHandler = LocalUriHandler.current
     val supportsRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val cardShape = remember { RoundedCornerShape(24.dp) }
 
     LazyColumn(
         modifier = Modifier
@@ -65,33 +87,86 @@ fun SettingsScreen(
             start = 20.dp,
             end = 20.dp,
             top = 12.dp,
-            bottom = 124.dp
+            bottom = 112.dp + navBottom
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "settings_header", contentType = "header") {
             Text(
                 text = "Settings",
-                color = VaultColors.TextPrimary,
+                color = palette.textPrimary,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.6).sp
             )
         }
 
-        // Storage Permission Card
-        item {
+        // Theme Selector Card (Light / Dark / System)
+        item(key = "theme_card", contentType = "card") {
             GlassSurfaceBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .staggeredGlassReveal(index = 0)
-                    .liquidGlassPress(scaleDown = 0.97f, shape = RoundedCornerShape(24.dp))
+                    .staggeredGlassReveal(index = 0),
+                shape = cardShape,
+                topColor = palette.cardBg,
+                bottomColor = palette.cardBg,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
+                shadowElevation = 8.dp
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(VaultColors.CatAudio),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Contrast,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "Appearance",
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Choose Light Studio, Obsidian Dark, or System",
+                                color = palette.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    ThemeSegmentedSelector(
+                        current = state.settings.themeMode,
+                        onSelect = onThemeModeChange
+                    )
+                }
+            }
+        }
+
+        // Storage Permission Card
+        item(key = "perm_card", contentType = "card") {
+            GlassSurfaceBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggeredGlassReveal(index = 1)
+                    .liquidDropletPress(haptic = true, shape = cardShape)
                     .clickable(onClick = onOpenPermissionSettings),
-                shape = RoundedCornerShape(24.dp),
-                topColor = VaultColors.CardWhite,
-                bottomColor = VaultColors.CardWhite,
-                rimBright = Color.White,
-                rimDim = VaultColors.CardHairline,
+                shape = cardShape,
+                topColor = palette.cardBg,
+                bottomColor = palette.cardBg,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -119,7 +194,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Storage Permission",
-                            color = VaultColors.TextPrimary,
+                            color = palette.textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -130,15 +205,15 @@ fun SettingsScreen(
                             } else {
                                 "Missing permission • Tap to grant access"
                             },
-                            color = VaultColors.TextMuted,
+                            color = palette.textMuted,
                             fontSize = 12.sp
                         )
                     }
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(permColor.copy(alpha = 0.14f))
-                            .border(1.dp, permColor.copy(alpha = 0.30f), CircleShape)
+                            .background(permColor.copy(alpha = 0.16f))
+                            .border(1.dp, permColor.copy(alpha = 0.34f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
@@ -152,17 +227,17 @@ fun SettingsScreen(
             }
         }
 
-        // Toggle Cards with hairline #EFEFF4 dividers
-        item {
+        // Toggle Cards
+        item(key = "toggle_card", contentType = "card") {
             GlassSurfaceBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .staggeredGlassReveal(index = 1),
-                shape = RoundedCornerShape(24.dp),
-                topColor = VaultColors.CardWhite,
-                bottomColor = VaultColors.CardWhite,
-                rimBright = Color.White,
-                rimDim = VaultColors.CardHairline,
+                    .staggeredGlassReveal(index = 2),
+                shape = cardShape,
+                topColor = palette.cardBg,
+                bottomColor = palette.cardBg,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
                 shadowElevation = 8.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -177,7 +252,7 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(
                         thickness = 0.5.dp,
-                        color = VaultColors.DividerHairline,
+                        color = palette.divider,
                         modifier = Modifier.padding(start = 70.dp, end = 18.dp)
                     )
                     SettingsToggleRow(
@@ -185,9 +260,9 @@ fun SettingsScreen(
                         iconBg = VaultColors.CatVideos,
                         title = "Enhanced Glass Blur",
                         subtitle = if (supportsRenderEffect) {
-                            "Hardware RenderEffect diffusion on Android 12+"
+                            "Hardware RenderEffect blur on static glass (API 31+)"
                         } else {
-                            "Uses crisp light frosted fallback on Android < 12"
+                            "Uses crisp translucent fallback on Android < 12"
                         },
                         checked = state.settings.enhancedGlassBlur && supportsRenderEffect,
                         enabled = supportsRenderEffect,
@@ -198,16 +273,16 @@ fun SettingsScreen(
         }
 
         // Compact App Info Card
-        item {
+        item(key = "info_card", contentType = "card") {
             GlassSurfaceBox(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .staggeredGlassReveal(index = 2),
-                shape = RoundedCornerShape(24.dp),
-                topColor = VaultColors.CardWhite,
-                bottomColor = VaultColors.CardWhite,
-                rimBright = Color.White,
-                rimDim = VaultColors.CardHairline,
+                    .staggeredGlassReveal(index = 3),
+                shape = cardShape,
+                topColor = palette.cardBg,
+                bottomColor = palette.cardBg,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
                 shadowElevation = 8.dp
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -216,7 +291,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(VaultColors.CatAudio),
+                                .background(VaultColors.CatPhotos),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -230,19 +305,19 @@ fun SettingsScreen(
                         Column {
                             Text(
                                 text = "GlassVault v1.0",
-                                color = VaultColors.TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "100% Local-Only • Zero Telemetry or Cloud Sync",
-                                color = VaultColors.TextMuted,
+                                color = palette.textMuted,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
+                    HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier
@@ -258,7 +333,7 @@ fun SettingsScreen(
                         Column {
                             Text(
                                 text = "Developed by Tarun Kumar",
-                                color = VaultColors.TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -271,10 +346,82 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = "Open GitHub",
-                            tint = VaultColors.IconSilver,
+                            tint = palette.iconMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSegmentedSelector(
+    current: ThemeMode,
+    onSelect: (ThemeMode) -> Unit
+) {
+    val palette = GlassColors
+    val reducedMotion = LocalReducedMotion.current
+    val modes = ThemeMode.entries
+    val selectedIdx = modes.indexOf(current).coerceAtLeast(0)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(palette.segmentedTrack, CircleShape)
+            .border(1.dp, palette.cardBorder, CircleShape)
+            .padding(3.dp)
+    ) {
+        val segW = maxWidth / modes.size
+        val thumbOffset by animateDpAsState(
+            targetValue = segW * selectedIdx,
+            animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
+            label = "themeThumbOffset"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                .width(segW)
+                .fillMaxHeight()
+                .shadow(
+                    elevation = 4.dp,
+                    shape = CircleShape,
+                    ambientColor = palette.ambientShadow,
+                    spotColor = palette.ambientShadow
+                )
+                .clip(CircleShape)
+                .background(if (palette.isDark) Color(0xFF283047) else Color.White, CircleShape)
+                .border(
+                    1.dp,
+                    if (palette.isDark) Color(0x33FFFFFF) else Color.White,
+                    CircleShape
+                )
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            modes.forEach { mode ->
+                val selected = mode == current
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelect(mode) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode.label,
+                        color = if (selected) palette.textPrimary else palette.textMuted,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
                 }
             }
         }
@@ -291,6 +438,7 @@ private fun SettingsToggleRow(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val palette = GlassColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -316,14 +464,14 @@ private fun SettingsToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = VaultColors.TextPrimary,
+                color = palette.textPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                color = VaultColors.TextMuted,
+                color = palette.textMuted,
                 fontSize = 12.sp
             )
         }
@@ -336,7 +484,7 @@ private fun SettingsToggleRow(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = VaultColors.CatPhotos,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFDDE0E9),
+                uncheckedTrackColor = if (palette.isDark) Color(0xFF282F42) else Color(0xFFD5DBE7),
                 uncheckedBorderColor = Color.Transparent
             )
         )

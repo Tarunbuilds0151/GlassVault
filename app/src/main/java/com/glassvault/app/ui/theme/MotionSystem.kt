@@ -3,7 +3,6 @@ package com.glassvault.app.ui.theme
 import android.content.Context
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -53,6 +53,11 @@ object MotionTokens {
         dampingRatio = 0.65f,
         stiffness = 380f
     )
+    // Minimalistic iOS water-drop surface-tension spring
+    val DropletSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.72f,
+        stiffness = 520f
+    )
 
     fun <T> snappySpec(): SpringSpec<T> = spring(
         dampingRatio = 0.78f,
@@ -64,9 +69,9 @@ object MotionTokens {
         stiffness = 320f
     )
 
-    fun <T> bouncySpec(): SpringSpec<T> = spring(
-        dampingRatio = 0.65f,
-        stiffness = 380f
+    fun <T> dropletSpec(): SpringSpec<T> = spring(
+        dampingRatio = 0.72f,
+        stiffness = 520f
     )
 
     val EffectsEnter: TweenSpec<Float> = tween(durationMillis = 220)
@@ -105,29 +110,37 @@ fun rubberBandOffset(overshoot: Float, dimension: Float = 320f): Float {
 }
 
 /**
- * Apple-style instant pointer-down tactile press: responds on down, scales down smoothly with
- * [MotionTokens.SpringSnappy], boosts the top-left specular rim by +12% white alpha, and emits
- * subtle haptic feedback. Never blocks scroll containers.
+ * Minimalistic iOS water-drop surface-tension press: subtle squish (`scaleX = 1.03f, scaleY = 0.95f`)
+ * rebounding elastically to `1f` via [MotionTokens.DropletSpring], paired with a faint glossy
+ * radial specular highlight at the touch point and a light haptic tick.
  */
-fun Modifier.liquidGlassPress(
-    scaleDown: Float = 0.96f,
+fun Modifier.liquidDropletPress(
     haptic: Boolean = true,
     shape: Shape? = null,
+    pressScaleX: Float = 1.03f,
+    pressScaleY: Float = 0.95f,
     onPressChange: ((Boolean) -> Unit)? = null
 ): Modifier = composed {
     val reducedMotion = LocalReducedMotion.current
     val hapticFeedback = LocalHapticFeedback.current
     var isPressed by remember { mutableStateOf(false) }
+    var touchOffset by remember { mutableStateOf(Offset.Zero) }
+    val reusablePath = remember { Path() }
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) scaleDown else 1f,
-        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringSnappy,
-        label = "liquidPressScale"
+    val animScaleX by animateFloatAsState(
+        targetValue = if (isPressed && !reducedMotion) pressScaleX else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
+        label = "dropletScaleX"
     )
-    val rimBoostAlpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.12f else 0f,
-        animationSpec = tween(durationMillis = if (isPressed) 90 else 160),
-        label = "liquidPressRimBoost"
+    val animScaleY by animateFloatAsState(
+        targetValue = if (isPressed && !reducedMotion) pressScaleY else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
+        label = "dropletScaleY"
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.22f else 0f,
+        animationSpec = tween(durationMillis = if (isPressed) 80 else 200),
+        label = "dropletGlow"
     )
 
     LaunchedEffect(isPressed) {
@@ -141,6 +154,7 @@ fun Modifier.liquidGlassPress(
                     requireUnconsumed = false,
                     pass = PointerEventPass.Initial
                 )
+                touchOffset = down.position
                 isPressed = true
                 if (haptic) {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -164,48 +178,68 @@ fun Modifier.liquidGlassPress(
             }
         }
         .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = animScaleX
+            scaleY = animScaleY
         }
         .drawWithContent {
             drawContent()
-            if (rimBoostAlpha > 0.002f) {
-                val strokeBrush = Brush.linearGradient(
+            if (glowAlpha > 0.005f) {
+                val radius = maxOf(size.width, size.height) * 0.65f
+                val highlightBrush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = rimBoostAlpha),
-                        Color.White.copy(alpha = rimBoostAlpha * 0.35f),
+                        Color.White.copy(alpha = glowAlpha),
+                        Color.White.copy(alpha = glowAlpha * 0.25f),
                         Color.Transparent
                     ),
-                    start = Offset.Zero,
-                    end = Offset(size.width * 0.72f, size.height * 0.72f)
+                    center = touchOffset,
+                    radius = radius.coerceAtLeast(48f)
                 )
                 if (shape != null) {
-                    when (val outline = shape.createOutline(size, layoutDirection, this)) {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    when (outline) {
                         is Outline.Rounded -> {
-                            val path = Path().apply { addRoundRect(outline.roundRect) }
-                            drawPath(path = path, brush = strokeBrush, style = Stroke(width = 1.6.dp.toPx()))
+                            reusablePath.reset()
+                            reusablePath.addRoundRect(outline.roundRect)
+                            clipPath(reusablePath) {
+                                drawRect(brush = highlightBrush)
+                            }
+                            drawPath(
+                                path = reusablePath,
+                                color = Color.White.copy(alpha = glowAlpha * 0.55f),
+                                style = Stroke(width = 1.2.dp.toPx())
+                            )
                         }
                         else -> drawOutline(
                             outline = outline,
-                            brush = strokeBrush,
-                            style = Stroke(width = 1.6.dp.toPx())
+                            brush = highlightBrush
                         )
                     }
                 } else {
-                    drawLine(
-                        brush = strokeBrush,
-                        start = Offset(0f, 1.dp.toPx()),
-                        end = Offset(size.width * 0.65f, 1.dp.toPx()),
-                        strokeWidth = 1.6.dp.toPx()
-                    )
+                    drawRect(brush = highlightBrush)
                 }
             }
         }
 }
 
 /**
- * Staggered iOS reveal: gentle 16.dp upward glide + 0.96f -> 1f scale + opacity fade staggered by
- * 35ms per index (capped at index 6 so long lists remain instant). Animates strictly inside
+ * Tactile glass press helper delegating to [liquidDropletPress] for uniform surface-tension feel.
+ */
+fun Modifier.liquidGlassPress(
+    scaleDown: Float = 0.96f,
+    haptic: Boolean = true,
+    shape: Shape? = null,
+    onPressChange: ((Boolean) -> Unit)? = null
+): Modifier = liquidDropletPress(
+    haptic = haptic,
+    shape = shape,
+    pressScaleX = (1f + (1f - scaleDown) * 0.45f).coerceAtMost(1.035f),
+    pressScaleY = scaleDown.coerceIn(0.90f, 0.98f),
+    onPressChange = onPressChange
+)
+
+/**
+ * Staggered iOS reveal: gentle 14.dp upward glide + 0.97f -> 1f scale + opacity fade staggered by
+ * 30ms per index (capped at index 6 so long lists remain instant). Animates strictly inside
  * [graphicsLayer] to avoid layout recomposition.
  */
 fun Modifier.staggeredGlassReveal(
@@ -219,7 +253,7 @@ fun Modifier.staggeredGlassReveal(
         if (reducedMotion) {
             visible = true
         } else if (!visible) {
-            val staggerMs = index.coerceIn(0, 6) * 35L
+            val staggerMs = index.coerceIn(0, 6) * 30L
             if (staggerMs > 0L) delay(staggerMs)
             visible = true
         }
@@ -232,16 +266,16 @@ fun Modifier.staggeredGlassReveal(
     )
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 240),
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 220),
         label = "staggerAlpha"
     )
 
     graphicsLayer {
         if (!reducedMotion) {
-            val scale = 0.96f + 0.04f * progress
+            val scale = 0.97f + 0.03f * progress
             scaleX = scale
             scaleY = scale
-            translationY = (1f - progress) * 16.dp.toPx()
+            translationY = (1f - progress) * 14.dp.toPx()
         }
         this.alpha = alpha
     }

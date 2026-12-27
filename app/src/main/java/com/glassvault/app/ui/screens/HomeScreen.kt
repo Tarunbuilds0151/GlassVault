@@ -1,5 +1,6 @@
 package com.glassvault.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +9,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,10 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,7 +41,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
@@ -62,6 +73,7 @@ import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.FileIconTile
 import com.glassvault.app.ui.theme.GlassCircleButton
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.GlassSearchBar
 import com.glassvault.app.ui.theme.GlassShimmerBox
 import com.glassvault.app.ui.theme.GlassSurfaceBox
@@ -71,7 +83,7 @@ import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.StackedGlassHeroCard
 import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
-import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatRelativeDate
@@ -82,6 +94,7 @@ import kotlin.math.sin
 @Composable
 fun HomeScreen(
     state: VaultUiState,
+    onToggleTheme: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onHeroSpaceClick: () -> Unit,
@@ -91,8 +104,10 @@ fun HomeScreen(
     onFileClick: (VaultFile, List<VaultFile>) -> Unit,
     onFileMenuClick: (VaultFile) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val listState = rememberLazyListState()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val searchResults = remember(state.searchQuery, state.allIndexedFiles) {
         val q = state.searchQuery.trim().lowercase()
@@ -109,37 +124,73 @@ fun HomeScreen(
             start = 20.dp,
             end = 20.dp,
             top = 12.dp,
-            bottom = 124.dp
+            bottom = 112.dp + navBottom
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Header
-        item(key = "header") {
+        // 1. Header with Sun/Moon Theme Toggle + Settings button
+        item(key = "header", contentType = "header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(46.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "GlassVault.",
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp
                 )
-                GlassCircleButton(
-                    icon = Icons.Rounded.Settings,
-                    contentDescription = "Storage info and settings",
-                    onClick = onSettingsClick,
-                    size = 44.dp
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Sun / Moon Frosted Circular Theme Toggle
+                    GlassSurfaceBox(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .liquidDropletPress(haptic = true, shape = CircleShape)
+                            .clickable(onClick = onToggleTheme),
+                        shape = CircleShape,
+                        topColor = palette.cardBg,
+                        bottomColor = palette.glassBottomFill,
+                        rimBright = palette.glassRimBright,
+                        rimDim = palette.cardBorder,
+                        shadowElevation = 8.dp
+                    ) {
+                        AnimatedContent(
+                            targetState = palette.isDark,
+                            transitionSpec = {
+                                (scaleIn(initialScale = 0.6f, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(180)))
+                                    .togetherWith(scaleOut(targetScale = 0.6f, animationSpec = tween(140)) + fadeOut(tween(140)))
+                            },
+                            modifier = Modifier.align(Alignment.Center),
+                            label = "themeIconMorph"
+                        ) { dark ->
+                            Icon(
+                                imageVector = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (dark) "Switch to Light theme" else "Switch to Dark theme",
+                                tint = if (dark) Color(0xFFFFD166) else palette.iconPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    GlassCircleButton(
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = "Storage info and settings",
+                        onClick = onSettingsClick,
+                        size = 42.dp
+                    )
+                }
             }
         }
 
-        // 2. Light Frosted Search Bar
-        item(key = "search") {
+        // 2. Frosted Search Bar
+        item(key = "search", contentType = "search") {
             GlassSearchBar(
                 query = state.searchQuery,
                 onQueryChange = onSearchChange,
@@ -148,7 +199,7 @@ fun HomeScreen(
         }
 
         if (state.searchQuery.isNotBlank()) {
-            item(key = "search_header") {
+            item(key = "search_header", contentType = "section_header") {
                 SectionHeaderRow(
                     title = "Search Results (${searchResults.size})",
                     showMore = false,
@@ -156,31 +207,36 @@ fun HomeScreen(
                 )
             }
             if (searchResults.isEmpty()) {
-                item(key = "search_empty") {
+                item(key = "search_empty", contentType = "empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
-                        topColor = VaultColors.CardWhite,
-                        bottomColor = VaultColors.CardWhite
+                        topColor = palette.cardBg,
+                        bottomColor = palette.cardBg,
+                        rimDim = palette.cardBorder
                     ) {
                         Text(
                             text = "No matching files found for \"${state.searchQuery}\"",
-                            color = VaultColors.TextMuted,
+                            color = palette.textMuted,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(20.dp)
                         )
                     }
                 }
             } else {
-                itemsIndexed(searchResults, key = { _, file -> file.path }) { idx, file ->
+                itemsIndexed(
+                    items = searchResults,
+                    key = { _, file -> file.path },
+                    contentType = { _, _ -> "file_row" }
+                ) { idx, file ->
                     RecentFileGlassRow(
                         file = file,
                         onClick = { onFileClick(file, searchResults) },
                         onMoreClick = { onFileMenuClick(file) },
                         modifier = Modifier
                             .animateItem(
-                                fadeInSpec = tween(220),
-                                fadeOutSpec = tween(160),
+                                fadeInSpec = tween(200),
+                                fadeOutSpec = tween(140),
                                 placementSpec = MotionTokens.fluidSpec()
                             )
                             .staggeredGlassReveal(index = idx, key = file.path)
@@ -188,8 +244,8 @@ fun HomeScreen(
                 }
             }
         } else {
-            // 3. Light-Glass Hero "Available Space" Card with Multi-Color Segmented Bar
-            item(key = "hero_space") {
+            // 3. Tightened Hero "Available Space" Card (120.dp height) with Multi-Color Segmented Bar
+            item(key = "hero_space", contentType = "hero") {
                 AvailableSpaceHeroCard(
                     usedBytes = state.storageStats.usedBytes,
                     totalBytes = state.storageStats.totalBytes,
@@ -202,21 +258,21 @@ fun HomeScreen(
                         } else {
                             (listState.firstVisibleItemIndex * 180f) + listState.firstVisibleItemScrollOffset
                         }
-                        val clamped = rawScroll.coerceIn(0f, 440f)
-                        val ratio = clamped / 440f
+                        val clamped = rawScroll.coerceIn(0f, 400f)
+                        val ratio = clamped / 400f
                         if (!reducedMotion) {
-                            translationY = clamped * 0.16f
-                            val scale = 1f - 0.04f * ratio
+                            translationY = clamped * 0.14f
+                            val scale = 1f - 0.035f * ratio
                             scaleX = scale
                             scaleY = scale
                         }
-                        alpha = 1f - 0.16f * ratio
+                        alpha = 1f - 0.14f * ratio
                     }
                 )
             }
 
-            // 4. "My Folders" 2-column grid
-            item(key = "folders_header") {
+            // 4. "My Folders" 2-column grid (compact 138.dp cards)
+            item(key = "folders_header", contentType = "section_header") {
                 SectionHeaderRow(
                     title = "My Folders",
                     showMore = true,
@@ -224,23 +280,21 @@ fun HomeScreen(
                 )
             }
 
-            item(key = "folders_grid") {
+            item(key = "folders_grid", contentType = "folders_grid") {
                 if (state.isScanning && state.quickFolders.isEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassShimmerBox(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(150.dp),
-                                shape = RoundedCornerShape(22.dp)
-                            )
-                            GlassShimmerBox(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(150.dp),
-                                shape = RoundedCornerShape(22.dp)
-                            )
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GlassShimmerBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(138.dp),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        GlassShimmerBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(138.dp),
+                            shape = RoundedCornerShape(20.dp)
+                        )
                     }
                 } else {
                     val rows = state.quickFolders.chunked(2)
@@ -268,7 +322,7 @@ fun HomeScreen(
             }
 
             // 5. "Recent Files" Section
-            item(key = "recent_header") {
+            item(key = "recent_header", contentType = "section_header") {
                 Spacer(Modifier.height(2.dp))
                 SectionHeaderRow(
                     title = "Recent Files",
@@ -278,40 +332,45 @@ fun HomeScreen(
             }
 
             if (state.isScanning && state.recentFiles.isEmpty()) {
-                items(4) {
+                items(4, contentType = { "shimmer" }) {
                     GlassShimmerBox(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(78.dp),
-                        shape = RoundedCornerShape(20.dp)
+                            .height(74.dp),
+                        shape = RoundedCornerShape(18.dp)
                     )
                 }
             } else if (state.recentFiles.isEmpty()) {
-                item(key = "recent_empty") {
+                item(key = "recent_empty", contentType = "empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        topColor = VaultColors.CardWhite,
-                        bottomColor = VaultColors.CardWhite
+                        shape = RoundedCornerShape(18.dp),
+                        topColor = palette.cardBg,
+                        bottomColor = palette.cardBg,
+                        rimDim = palette.cardBorder
                     ) {
                         Text(
                             text = "No recent files detected on internal storage yet.",
-                            color = VaultColors.TextMuted,
+                            color = palette.textMuted,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(20.dp)
                         )
                     }
                 }
             } else {
-                itemsIndexed(state.recentFiles, key = { _, file -> file.path }) { idx, file ->
+                itemsIndexed(
+                    items = state.recentFiles,
+                    key = { _, file -> file.path },
+                    contentType = { _, _ -> "file_row" }
+                ) { idx, file ->
                     RecentFileGlassRow(
                         file = file,
                         onClick = { onFileClick(file, state.recentFiles) },
                         onMoreClick = { onFileMenuClick(file) },
                         modifier = Modifier
                             .animateItem(
-                                fadeInSpec = tween(220),
-                                fadeOutSpec = tween(160),
+                                fadeInSpec = tween(200),
+                                fadeOutSpec = tween(140),
                                 placementSpec = MotionTokens.fluidSpec()
                             )
                             .staggeredGlassReveal(index = idx, key = file.path)
@@ -331,6 +390,7 @@ private fun AvailableSpaceHeroCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(usedFraction) {
@@ -346,7 +406,7 @@ private fun AvailableSpaceHeroCard(
     val driftPhase = if (reducedMotion) {
         0f
     } else {
-        val infinite = rememberInfiniteTransition(label = "pearlLightDrift")
+        val infinite = rememberInfiniteTransition(label = "heroLightDrift")
         val phase by infinite.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
@@ -375,36 +435,33 @@ private fun AvailableSpaceHeroCard(
         }
     }
 
+    val orbColorPrimary = palette.heroGlow
+    val orbColorSecondary = VaultColors.CatAudio.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
+
     StackedGlassHeroCard(
         modifier = modifier,
-        cornerRadius = 24.dp,
+        cornerRadius = 22.dp,
         onClick = onClick
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(120.dp)
         ) {
-            // Subtle luminous light-studio refraction + soft azure-pearl orb drift
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-
                 val orbCenter = Offset(
-                    x = w * (0.78f + 0.05f * cos(driftPhase)),
-                    y = h * (0.28f + 0.07f * sin(driftPhase))
+                    x = w * (0.80f + 0.05f * cos(driftPhase)),
+                    y = h * (0.30f + 0.08f * sin(driftPhase))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(
-                            VaultColors.CatPhotos.copy(alpha = 0.14f),
-                            VaultColors.CatAudio.copy(alpha = 0.06f),
-                            Color.Transparent
-                        ),
+                        colors = listOf(orbColorPrimary, orbColorSecondary, Color.Transparent),
                         center = orbCenter,
-                        radius = w * 0.45f
+                        radius = w * 0.44f
                     ),
-                    radius = w * 0.45f,
+                    radius = w * 0.44f,
                     center = orbCenter
                 )
             }
@@ -412,27 +469,27 @@ private fun AvailableSpaceHeroCard(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(VaultColors.CatPhotos.copy(alpha = 0.12f))
-                        .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(VaultColors.CatPhotos.copy(alpha = if (palette.isDark) 0.22f else 0.13f))
+                        .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
                         tint = VaultColors.CatPhotos,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(8.dp)
+                            .padding(7.dp)
                             .size(7.dp)
                             .clip(CircleShape)
                             .background(VaultColors.CatPhotos)
@@ -440,36 +497,35 @@ private fun AvailableSpaceHeroCard(
                     )
                 }
 
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Available Space",
-                        color = VaultColors.TextPrimary,
-                        fontSize = 16.sp,
+                        color = palette.textPrimary,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = if (totalBytes > 0L) {
                             "${formatBytes(usedBytes)} of ${formatBytes(totalBytes, decimals = 0)} Used"
                         } else {
                             "Calculating local storage..."
                         },
-                        color = VaultColors.TextMuted,
-                        fontSize = 13.sp,
+                        color = palette.textMuted,
+                        fontSize = 12.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
 
-                    // Multi-color segmented bar matching the 5 category colors
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFEAECEF))
+                            .background(palette.progressTrack)
                     ) {
                         if (animatedUsedFraction > 0.01f) {
                             Row(
@@ -510,6 +566,7 @@ private fun SectionHeaderRow(
     showMore: Boolean,
     onMoreClick: () -> Unit
 ) {
+    val palette = GlassColors
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -517,16 +574,22 @@ private fun SectionHeaderRow(
     ) {
         Text(
             text = title,
-            color = VaultColors.TextPrimary,
-            fontSize = 17.sp,
+            color = palette.textPrimary,
+            fontSize = 16.5.sp,
             fontWeight = FontWeight.SemiBold
         )
         if (showMore) {
             Box(
                 modifier = Modifier
-                    .liquidGlassPress(scaleDown = 0.92f, shape = CircleShape)
+                    .liquidDropletPress(haptic = true, shape = CircleShape)
                     .clip(CircleShape)
-                    .glassSurface(shape = CircleShape)
+                    .glassSurface(
+                        shape = CircleShape,
+                        topColor = palette.cardBg,
+                        bottomColor = palette.glassBottomFill,
+                        rimBright = palette.glassRimBright,
+                        rimDim = palette.cardBorder
+                    )
                     .clickable(onClick = onMoreClick)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center
@@ -534,7 +597,7 @@ private fun SectionHeaderRow(
                 Icon(
                     imageVector = Icons.Rounded.MoreHoriz,
                     contentDescription = "View all",
-                    tint = VaultColors.IconCharcoal,
+                    tint = palette.iconPrimary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -549,44 +612,46 @@ fun RecentFileGlassRow(
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = GlassColors
+    val rowShape = remember { RoundedCornerShape(18.dp) }
     GlassSurfaceBox(
         modifier = modifier
             .fillMaxWidth()
-            .height(78.dp)
-            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(20.dp))
+            .height(74.dp)
+            .liquidDropletPress(haptic = true, shape = rowShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        topColor = Color(0xF5FFFFFF),
-        bottomColor = Color(0xEBFFFFFF),
-        rimBright = Color.White,
-        rimDim = VaultColors.CardHairline,
-        shadowElevation = 6.dp
+        shape = rowShape,
+        topColor = palette.cardBg,
+        bottomColor = palette.cardBg,
+        rimBright = palette.glassRimBright,
+        rimDim = palette.cardBorder,
+        shadowElevation = if (palette.isDark) 6.dp else 7.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 14.dp, end = 6.dp),
+                .padding(start = 13.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FileIconTile(file = file, size = 48.dp)
-            Spacer(Modifier.width(14.dp))
+            FileIconTile(file = file, size = 46.dp)
+            Spacer(Modifier.width(13.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = file.name,
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (file.isDirectory) {
                         "${file.childCount} items • ${formatRelativeDate(file.lastModifiedMs)}"
                     } else {
                         "${formatBytes(file.sizeBytes)} • ${formatRelativeDate(file.lastModifiedMs)}"
                     },
-                    color = VaultColors.TextMuted,
+                    color = palette.textMuted,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -596,7 +661,7 @@ fun RecentFileGlassRow(
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "File options",
-                    tint = VaultColors.TextMuted,
+                    tint = palette.textMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }

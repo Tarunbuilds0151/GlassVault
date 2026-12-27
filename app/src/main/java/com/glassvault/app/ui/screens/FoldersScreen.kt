@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,13 +66,13 @@ import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.FileIconTile
 import com.glassvault.app.ui.theme.GlassCircleButton
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.GlassSearchBar
 import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
-import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
-import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatCount
@@ -90,9 +92,11 @@ fun FoldersScreen(
     onFileClick: (VaultFile, List<VaultFile>) -> Unit,
     onFileMenuClick: (VaultFile) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val rootPath = remember { StorageRepository.rootStoragePath() }
     val breadcrumbState = rememberLazyListState()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     BackHandler(
         enabled = state.selectedCategoryFilter != null || state.currentDirectory != rootPath
@@ -175,14 +179,14 @@ fun FoldersScreen(
                 Column {
                     Text(
                         text = state.selectedCategoryFilter?.label ?: "All Files",
-                        color = VaultColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "${formatCount(displayedFiles.size)} items",
-                        color = VaultColors.TextMuted,
+                        color = palette.textMuted,
                         fontSize = 12.sp
                     )
                 }
@@ -206,7 +210,6 @@ fun FoldersScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        // Search Bar
         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
             GlassSearchBar(
                 query = state.searchQuery,
@@ -217,7 +220,6 @@ fun FoldersScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // Breadcrumb or Category Bar + Sort Pills
         if (state.selectedCategoryFilter != null) {
             Row(
                 modifier = Modifier
@@ -228,16 +230,16 @@ fun FoldersScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(VaultColors.ObsidianCtaBottom, CircleShape)
+                        .background(palette.ctaBgBottom, CircleShape)
                         .clickable(onClick = onClearCategoryFilter)
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = state.selectedCategoryFilter.label,
-                            color = Color.White,
+                            color = palette.ctaText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -245,7 +247,7 @@ fun FoldersScreen(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear category",
-                            tint = Color.White.copy(alpha = 0.85f),
+                            tint = palette.ctaText.copy(alpha = 0.85f),
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -259,7 +261,11 @@ fun FoldersScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                itemsIndexed(breadcrumbs, key = { _, item -> item.second }) { idx, (label, path) ->
+                itemsIndexed(
+                    items = breadcrumbs,
+                    key = { _, item -> item.second },
+                    contentType = { _, _ -> "breadcrumb" }
+                ) { idx, (label, path) ->
                     val isCurrent = path == state.currentDirectory
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -267,21 +273,27 @@ fun FoldersScreen(
                             .animateItem(
                                 fadeInSpec = tween(200),
                                 fadeOutSpec = tween(140),
-                                placementSpec = MotionTokens.snappySpec()
+                                placementSpec = MotionTokens.dropletSpec()
                             )
                             .staggeredGlassReveal(index = idx, key = path)
                     ) {
                         Box(
                             modifier = Modifier
-                                .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
+                                .liquidDropletPress(haptic = true, shape = CircleShape)
                                 .clip(CircleShape)
                                 .then(
                                     if (isCurrent) {
                                         Modifier
-                                            .background(VaultColors.CardWhite, CircleShape)
-                                            .border(1.dp, VaultColors.CardHairline, CircleShape)
+                                            .background(palette.cardBg, CircleShape)
+                                            .border(1.dp, palette.cardBorder, CircleShape)
                                     } else {
-                                        Modifier.glassSurface(shape = CircleShape)
+                                        Modifier.glassSurface(
+                                            shape = CircleShape,
+                                            topColor = palette.glassTopFill,
+                                            bottomColor = palette.glassBottomFill,
+                                            rimBright = palette.glassRimBright,
+                                            rimDim = palette.cardBorder
+                                        )
                                     }
                                 )
                                 .clickable { onNavigateToDirectory(path) }
@@ -289,7 +301,7 @@ fun FoldersScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isCurrent) VaultColors.TextPrimary else VaultColors.TextMuted,
+                                color = if (isCurrent) palette.textPrimary else palette.textMuted,
                                 fontSize = 12.sp,
                                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium
                             )
@@ -298,7 +310,7 @@ fun FoldersScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = VaultColors.IconSilver,
+                                tint = palette.iconMuted,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -330,12 +342,13 @@ fun FoldersScreen(
                             .fillMaxWidth()
                             .staggeredGlassReveal(index = 0),
                         shape = RoundedCornerShape(20.dp),
-                        topColor = VaultColors.CardWhite,
-                        bottomColor = VaultColors.CardWhite
+                        topColor = palette.cardBg,
+                        bottomColor = palette.cardBg,
+                        rimDim = palette.cardBorder
                     ) {
                         Text(
                             text = "This folder is empty",
-                            color = VaultColors.TextMuted,
+                            color = palette.textMuted,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(22.dp)
                         )
@@ -349,16 +362,8 @@ fun FoldersScreen(
                         if (reducedMotion) {
                             fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
                         } else {
-                            (scaleIn(
-                                initialScale = 0.97f,
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + fadeIn(tween(220)))
-                                .togetherWith(
-                                    scaleOut(
-                                        targetScale = 0.98f,
-                                        animationSpec = tween(150)
-                                    ) + fadeOut(tween(150))
-                                )
+                            (scaleIn(initialScale = 0.97f, animationSpec = MotionTokens.fluidSpec()) + fadeIn(tween(200)))
+                                .togetherWith(scaleOut(targetScale = 0.98f, animationSpec = tween(140)) + fadeOut(tween(140)))
                         }
                     },
                     label = "foldersViewModeMorph"
@@ -370,13 +375,17 @@ fun FoldersScreen(
                                 start = 20.dp,
                                 end = 20.dp,
                                 top = 2.dp,
-                                bottom = 124.dp
+                                bottom = 112.dp + navBottom
                             ),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(displayedFiles, key = { it.path }) { file ->
+                            items(
+                                items = displayedFiles,
+                                key = { it.path },
+                                contentType = { if (it.isDirectory) "folder_grid" else "file_grid" }
+                            ) { file ->
                                 FileGridGlassCard(
                                     file = file,
                                     onClick = {
@@ -385,8 +394,8 @@ fun FoldersScreen(
                                     },
                                     onMoreClick = { onFileMenuClick(file) },
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = tween(220),
-                                        fadeOutSpec = tween(160),
+                                        fadeInSpec = tween(200),
+                                        fadeOutSpec = tween(140),
                                         placementSpec = MotionTokens.fluidSpec()
                                     )
                                 )
@@ -398,12 +407,16 @@ fun FoldersScreen(
                                 start = 20.dp,
                                 end = 20.dp,
                                 top = 2.dp,
-                                bottom = 124.dp
+                                bottom = 112.dp + navBottom
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(displayedFiles, key = { it.path }) { file ->
+                            items(
+                                items = displayedFiles,
+                                key = { it.path },
+                                contentType = { if (it.isDirectory) "folder_row" else "file_row" }
+                            ) { file ->
                                 RecentFileGlassRow(
                                     file = file,
                                     onClick = {
@@ -412,8 +425,8 @@ fun FoldersScreen(
                                     },
                                     onMoreClick = { onFileMenuClick(file) },
                                     modifier = Modifier.animateItem(
-                                        fadeInSpec = tween(220),
-                                        fadeOutSpec = tween(160),
+                                        fadeInSpec = tween(200),
+                                        fadeOutSpec = tween(140),
                                         placementSpec = MotionTokens.fluidSpec()
                                     )
                                 )
@@ -431,20 +444,27 @@ private fun SortRow(
     current: SortOrder,
     onSelect: (SortOrder) -> Unit
 ) {
+    val palette = GlassColors
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SortOrder.entries.forEach { order ->
             val selected = order == current
             Box(
                 modifier = Modifier
-                    .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
+                    .liquidDropletPress(haptic = true, shape = CircleShape)
                     .clip(CircleShape)
                     .then(
                         if (selected) {
                             Modifier
-                                .background(VaultColors.CardWhite, CircleShape)
-                                .border(1.dp, VaultColors.CardHairline, CircleShape)
+                                .background(palette.cardBg, CircleShape)
+                                .border(1.dp, palette.cardBorder, CircleShape)
                         } else {
-                            Modifier.glassSurface(shape = CircleShape)
+                            Modifier.glassSurface(
+                                shape = CircleShape,
+                                topColor = palette.glassTopFill,
+                                bottomColor = palette.glassBottomFill,
+                                rimBright = palette.glassRimBright,
+                                rimDim = palette.cardBorder
+                            )
                         }
                     )
                     .clickable { onSelect(order) }
@@ -452,7 +472,7 @@ private fun SortRow(
             ) {
                 Text(
                     text = order.label,
-                    color = if (selected) VaultColors.TextPrimary else VaultColors.TextMuted,
+                    color = if (selected) palette.textPrimary else palette.textMuted,
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 )
@@ -468,18 +488,20 @@ private fun FileGridGlassCard(
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = GlassColors
+    val cardShape = remember { RoundedCornerShape(18.dp) }
     GlassSurfaceBox(
         modifier = modifier
             .fillMaxWidth()
-            .height(152.dp)
-            .liquidGlassPress(scaleDown = 0.96f, haptic = true, shape = RoundedCornerShape(20.dp))
+            .height(148.dp)
+            .liquidDropletPress(haptic = true, shape = cardShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        topColor = Color(0xF8FFFFFF),
-        bottomColor = Color(0xEEFFFFFF),
-        rimBright = Color.White,
-        rimDim = VaultColors.CardHairline,
-        shadowElevation = 6.dp
+        shape = cardShape,
+        topColor = palette.cardBg,
+        bottomColor = palette.cardBg,
+        rimBright = palette.glassRimBright,
+        rimDim = palette.cardBorder,
+        shadowElevation = if (palette.isDark) 6.dp else 7.dp
     ) {
         Column(
             modifier = Modifier
@@ -500,7 +522,7 @@ private fun FileGridGlassCard(
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Options",
-                        tint = VaultColors.TextMuted,
+                        tint = palette.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -508,7 +530,7 @@ private fun FileGridGlassCard(
             Column {
                 Text(
                     text = file.name,
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -521,7 +543,7 @@ private fun FileGridGlassCard(
                     } else {
                         "${formatBytes(file.sizeBytes)} • ${formatRelativeDate(file.lastModifiedMs)}"
                     },
-                    color = VaultColors.TextMuted,
+                    color = palette.textMuted,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

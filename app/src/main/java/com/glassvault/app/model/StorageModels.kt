@@ -1,6 +1,7 @@
 package com.glassvault.app.model
 
 import android.os.Build
+import androidx.compose.runtime.Immutable
 
 enum class NavTab(val route: String, val label: String) {
     HOME("home", "Home"),
@@ -30,6 +31,13 @@ enum class SortOrder(val label: String) {
     SIZE_DESC("Size")
 }
 
+enum class ThemeMode(val label: String) {
+    LIGHT("Light"),
+    DARK("Dark"),
+    SYSTEM("System")
+}
+
+@Immutable
 data class StorageStats(
     val totalBytes: Long = 0L,
     val availableBytes: Long = 0L,
@@ -39,6 +47,7 @@ data class StorageStats(
         get() = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
+@Immutable
 data class FolderSummary(
     val name: String,
     val path: String,
@@ -47,12 +56,14 @@ data class FolderSummary(
     val key: QuickFolderKey
 )
 
+@Immutable
 data class CategorySummary(
     val category: FileCategory,
     val fileCount: Int,
     val totalBytes: Long
 )
 
+@Immutable
 data class VaultFile(
     val id: Long,
     val name: String,
@@ -68,6 +79,7 @@ data class VaultFile(
         get() = name.substringAfterLast('.', "").lowercase()
 }
 
+@Immutable
 data class JunkItem(
     val path: String,
     val name: String,
@@ -75,6 +87,7 @@ data class JunkItem(
     val reason: String
 )
 
+@Immutable
 data class JunkScanResult(
     val items: List<JunkItem> = emptyList(),
     val emptyDirs: List<String> = emptyList(),
@@ -84,7 +97,9 @@ data class JunkScanResult(
         get() = items.size + emptyDirs.size
 }
 
+@Immutable
 data class AppSettings(
     val showHiddenFiles: Boolean = false,
-    val enhancedGlassBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val enhancedGlassBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -60,12 +60,15 @@ import com.glassvault.app.ui.screens.FoldersScreen
 import com.glassvault.app.ui.screens.HomeScreen
 import com.glassvault.app.ui.screens.PhotoViewerScreen
 import com.glassvault.app.ui.screens.SettingsScreen
+import com.glassvault.app.ui.screens.VideoPlayerScreen
 import com.glassvault.app.ui.theme.AmbientCanvasBackground
+import com.glassvault.app.ui.theme.BottomDockFadeScrim
 import com.glassvault.app.ui.theme.FloatingLiquidDock
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
-import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.util.isImageFile
+import com.glassvault.app.util.isVideoFile
 import kotlinx.coroutines.delay
 
 @Composable
@@ -74,6 +77,7 @@ fun GlassVaultApp(
     onOpenPermissionSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -92,31 +96,37 @@ fun GlassVaultApp(
     var viewerImages by remember { mutableStateOf<List<VaultFile>>(emptyList()) }
     var viewerInitialIndex by remember { mutableIntStateOf(0) }
     var showPhotoViewer by remember { mutableStateOf(false) }
+    var activeVideoFile by remember { mutableStateOf<VaultFile?>(null) }
     var cleanOpenedFromHome by remember { mutableStateOf(false) }
 
-    // Set light system bars with dark icons across light studio UI (dark icons off in dark Photo Viewer)
+    val isMediaOverlayOpen by remember {
+        derivedStateOf { showPhotoViewer || activeVideoFile != null }
+    }
+
+    // Dynamic system bar icon contrast reacting to theme AND full-screen dark media viewers
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        val useLightBars = !showPhotoViewer
+        val useLightBars = !palette.isDark && !isMediaOverlayOpen
         controller.isAppearanceLightStatusBars = useLightBars
         controller.isAppearanceLightNavigationBars = useLightBars
     }
 
-    // Scroll-reactive dock state driven by NestedScrollConnection across all scrollable tabs
-    var isDockCompacted by remember { mutableStateOf(false) }
+    // Scroll-reactive dock compaction
+    var scrollDownTrigger by remember { mutableStateOf(false) }
     var lastScrollDownAt by remember { mutableLongStateOf(0L) }
+    val isDockCompacted by remember { derivedStateOf { scrollDownTrigger && !isMediaOverlayOpen } }
 
     LaunchedEffect(lastScrollDownAt) {
-        if (lastScrollDownAt > 0L && isDockCompacted) {
-            delay(950L)
-            isDockCompacted = false
+        if (lastScrollDownAt > 0L && scrollDownTrigger) {
+            delay(900L)
+            scrollDownTrigger = false
         }
     }
 
     LaunchedEffect(currentRoute) {
-        isDockCompacted = false
+        scrollDownTrigger = false
     }
 
     val dockScrollConnection = remember {
@@ -127,11 +137,11 @@ fun GlassVaultApp(
                 source: NestedScrollSource
             ): Offset {
                 if (source == NestedScrollSource.UserInput) {
-                    if (consumed.y < -3f) {
-                        isDockCompacted = true
+                    if (consumed.y < -4f) {
+                        if (!scrollDownTrigger) scrollDownTrigger = true
                         lastScrollDownAt = System.currentTimeMillis()
-                    } else if (consumed.y > 3f) {
-                        isDockCompacted = false
+                    } else if (consumed.y > 4f && scrollDownTrigger) {
+                        scrollDownTrigger = false
                     }
                 }
                 return Offset.Zero
@@ -140,14 +150,14 @@ fun GlassVaultApp(
     }
 
     val backdropScale by animateFloatAsState(
-        targetValue = if (showPhotoViewer && !reducedMotion) 0.94f else 1f,
+        targetValue = if (isMediaOverlayOpen && !reducedMotion) 0.94f else 1f,
         animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
-        label = "viewerBackdropScale"
+        label = "mediaBackdropScale"
     )
     val backdropDimAlpha by animateFloatAsState(
-        targetValue = if (showPhotoViewer) 0.65f else 1f,
+        targetValue = if (isMediaOverlayOpen) 0.65f else 1f,
         animationSpec = tween(220),
-        label = "viewerBackdropAlpha"
+        label = "mediaBackdropAlpha"
     )
 
     LaunchedEffect(state.snackbarMessage) {
@@ -177,18 +187,24 @@ fun GlassVaultApp(
     }
 
     fun openFileItem(file: VaultFile, contextList: List<VaultFile>) {
-        if (file.isDirectory) {
-            viewModel.navigateToDirectory(file.path)
-            navigateToTab(NavTab.FOLDERS)
-        } else if (isImageFile(file.name)) {
-            val images = contextList.filter { !it.isDirectory && isImageFile(it.name) }
-                .ifEmpty { listOf(file) }
-            val idx = images.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
-            viewerImages = images
-            viewerInitialIndex = idx
-            showPhotoViewer = true
-        } else {
-            viewModel.openFileExternally(file)
+        when {
+            file.isDirectory -> {
+                viewModel.navigateToDirectory(file.path)
+                navigateToTab(NavTab.FOLDERS)
+            }
+            isImageFile(file.name) -> {
+                val images = contextList.filter { !it.isDirectory && isImageFile(it.name) }
+                    .ifEmpty { listOf(file) }
+                viewerImages = images
+                viewerInitialIndex = images.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
+                showPhotoViewer = true
+            }
+            isVideoFile(file.name) -> {
+                activeVideoFile = file
+            }
+            else -> {
+                viewModel.openFileExternally(file)
+            }
         }
     }
 
@@ -215,15 +231,9 @@ fun GlassVaultApp(
                             targetState.destination.route == NavTab.CLEAN.route &&
                             cleanOpenedFromHome
                         ) {
-                            slideInHorizontally(
-                                initialOffsetX = { it },
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + fadeIn(tween(220))
+                            slideInHorizontally(initialOffsetX = { it }, animationSpec = MotionTokens.fluidSpec()) + fadeIn(tween(220))
                         } else {
-                            scaleIn(
-                                initialScale = 0.985f,
-                                animationSpec = MotionTokens.snappySpec()
-                            ) + fadeIn(tween(200))
+                            scaleIn(initialScale = 0.985f, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(190))
                         }
                     },
                     exitTransition = {
@@ -234,51 +244,39 @@ fun GlassVaultApp(
                             targetState.destination.route == NavTab.CLEAN.route &&
                             cleanOpenedFromHome
                         ) {
-                            slideOutHorizontally(
-                                targetOffsetX = { -it / 5 },
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + scaleOut(
-                                targetScale = 0.94f,
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + fadeOut(tween(220), targetAlpha = 0.65f)
+                            slideOutHorizontally(targetOffsetX = { -it / 5 }, animationSpec = MotionTokens.fluidSpec()) +
+                                scaleOut(targetScale = 0.94f, animationSpec = MotionTokens.fluidSpec()) +
+                                fadeOut(tween(220), targetAlpha = 0.65f)
                         } else {
-                            fadeOut(tween(160))
+                            fadeOut(tween(150))
                         }
                     },
                     popEnterTransition = {
                         if (reducedMotion) {
                             fadeIn(tween(150))
                         } else {
-                            slideInHorizontally(
-                                initialOffsetX = { -it / 5 },
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + fadeIn(tween(220), initialAlpha = 0.65f)
+                            slideInHorizontally(initialOffsetX = { -it / 5 }, animationSpec = MotionTokens.fluidSpec()) +
+                                scaleIn(initialScale = 0.94f, animationSpec = MotionTokens.fluidSpec()) +
+                                fadeIn(tween(220), initialAlpha = 0.65f)
                         }
                     },
                     popExitTransition = {
                         if (reducedMotion) {
                             fadeOut(tween(140))
                         } else {
-                            slideOutHorizontally(
-                                targetOffsetX = { it },
-                                animationSpec = MotionTokens.fluidSpec()
-                            ) + fadeOut(tween(180))
+                            slideOutHorizontally(targetOffsetX = { it }, animationSpec = MotionTokens.fluidSpec()) + fadeOut(tween(180))
                         }
                     }
                 ) {
                     composable(NavTab.HOME.route) {
                         HomeScreen(
                             state = state,
+                            onToggleTheme = { viewModel.toggleTheme(palette.isDark) },
                             onSearchChange = viewModel::setSearchQuery,
                             onSettingsClick = { navigateToTab(NavTab.SETTINGS) },
                             onHeroSpaceClick = {
                                 cleanOpenedFromHome = true
-                                navController.navigate(NavTab.CLEAN.route) {
-                                    launchSingleTop = true
-                                }
+                                navController.navigate(NavTab.CLEAN.route) { launchSingleTop = true }
                             },
                             onSeeAllFoldersClick = {
                                 viewModel.clearCategoryFilter()
@@ -345,6 +343,7 @@ fun GlassVaultApp(
                         SettingsScreen(
                             state = state,
                             onOpenPermissionSettings = onOpenPermissionSettings,
+                            onThemeModeChange = viewModel::setThemeMode,
                             onToggleShowHidden = viewModel::setShowHiddenFiles,
                             onToggleEnhancedBlur = viewModel::setEnhancedGlassBlur
                         )
@@ -352,7 +351,9 @@ fun GlassVaultApp(
                 }
             }
 
-            if (!showPhotoViewer) {
+            if (!isMediaOverlayOpen) {
+                BottomDockFadeScrim(modifier = Modifier.align(Alignment.BottomCenter))
+
                 val activeTab = NavTab.entries.firstOrNull { it.route == currentRoute } ?: NavTab.HOME
                 FloatingLiquidDock(
                     currentTab = activeTab,
@@ -379,14 +380,14 @@ fun GlassVaultApp(
                     .padding(
                         start = 20.dp,
                         end = 20.dp,
-                        bottom = if (currentRoute == NavTab.CLEAN.route) 160.dp else 94.dp
+                        bottom = if (currentRoute == NavTab.CLEAN.route) 156.dp else 90.dp
                     )
             ) { data ->
                 Snackbar(
                     snackbarData = data,
                     shape = RoundedCornerShape(16.dp),
-                    containerColor = VaultColors.ObsidianCtaBottom,
-                    contentColor = Color.White
+                    containerColor = palette.ctaBgBottom,
+                    contentColor = palette.ctaText
                 )
             }
 
@@ -401,6 +402,20 @@ fun GlassVaultApp(
                     onBack = { showPhotoViewer = false },
                     onShare = viewModel::shareFile
                 )
+            }
+
+            AnimatedVisibility(
+                visible = activeVideoFile != null,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(160))
+            ) {
+                activeVideoFile?.let { video ->
+                    VideoPlayerScreen(
+                        video = video,
+                        onBack = { activeVideoFile = null },
+                        onOpenExternally = viewModel::openFileExternally
+                    )
+                }
             }
         }
     }

@@ -76,11 +76,12 @@ import com.glassvault.app.model.JunkScanResult
 import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.theme.AmbientCanvasBackground
 import com.glassvault.app.ui.theme.FileIconTile
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
-import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.rubberBandOffset
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
@@ -94,6 +95,7 @@ fun PermissionGateScreen(
     onGrantClick: () -> Unit,
     onRecheckClick: () -> Unit
 ) {
+    val palette = GlassColors
     AmbientCanvasBackground {
         Box(
             modifier = Modifier
@@ -106,9 +108,12 @@ fun PermissionGateScreen(
                     .fillMaxWidth()
                     .staggeredGlassReveal(index = 0),
                 shape = RoundedCornerShape(28.dp),
-                topColor = Color(0xF5FFFFFF),
-                bottomColor = Color(0xE8F7F9FC),
-                shadowElevation = 18.dp
+                topColor = palette.cardBg,
+                bottomColor = palette.glassBottomFill,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
+                shadowElevation = 18.dp,
+                enableBlur = true
             ) {
                 Column(
                     modifier = Modifier.padding(26.dp),
@@ -132,7 +137,7 @@ fun PermissionGateScreen(
                     Spacer(Modifier.height(20.dp))
                     Text(
                         text = "Unlock Local Storage",
-                        color = VaultColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -144,7 +149,7 @@ fun PermissionGateScreen(
                         } else {
                             "GlassVault needs storage access to browse folders, preview photos, and manage files directly on your device."
                         },
-                        color = VaultColors.TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center
@@ -154,22 +159,15 @@ fun PermissionGateScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .liquidGlassPress(scaleDown = 0.96f, shape = CircleShape)
+                            .liquidDropletPress(haptic = true, shape = CircleShape)
                             .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        VaultColors.ObsidianCtaTop,
-                                        VaultColors.ObsidianCtaBottom
-                                    )
-                                )
-                            )
+                            .background(Brush.verticalGradient(listOf(palette.ctaBgTop, palette.ctaBgBottom)))
                             .clickable(onClick = onGrantClick),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (isApi30Plus) "Allow All Files Access" else "Grant Storage Access",
-                            color = Color.White,
+                            color = palette.ctaText,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -178,7 +176,7 @@ fun PermissionGateScreen(
                     TextButton(onClick = onRecheckClick) {
                         Text(
                             text = "I've already granted permission",
-                            color = VaultColors.TextMuted,
+                            color = palette.textMuted,
                             fontSize = 13.sp
                         )
                     }
@@ -193,6 +191,7 @@ private fun GlassInteractiveSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.(dismissSheet: () -> Unit) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val enterScale = remember { Animatable(if (reducedMotion) 1f else 0.93f) }
@@ -202,7 +201,7 @@ private fun GlassInteractiveSheet(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        launch { backdropAlpha.animateTo(1f, tween(220)) }
+        launch { backdropAlpha.animateTo(1f, tween(200)) }
         launch {
             if (reducedMotion) {
                 enterScale.snapTo(1f)
@@ -242,11 +241,7 @@ private fun GlassInteractiveSheet(
                 return Offset.Zero
             }
 
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && available.y > 0f) {
                     rawDragY = (rawDragY + available.y).coerceAtLeast(0f)
                     scope.launch { sheetOffsetY.snapTo(rawDragY) }
@@ -262,11 +257,7 @@ private fun GlassInteractiveSheet(
                         dismissFast()
                     } else {
                         rawDragY = 0f
-                        sheetOffsetY.animateTo(
-                            targetValue = 0f,
-                            animationSpec = if (reducedMotion) snap() else MotionTokens.SpringBouncy,
-                            initialVelocity = available.y
-                        )
+                        sheetOffsetY.animateTo(0f, if (reducedMotion) snap() else MotionTokens.DropletSpring, available.y)
                     }
                     return available
                 }
@@ -277,20 +268,17 @@ private fun GlassInteractiveSheet(
 
     Dialog(
         onDismissRequest = ::dismissFast,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         BackHandler { dismissFast() }
 
         val dragProgress = (sheetOffsetY.value / 500f).coerceIn(0f, 1f)
-        val dimAlpha = (0.30f * backdropAlpha.value * (1f - dragProgress * 0.7f)).coerceIn(0f, 0.35f)
+        val dimAlpha = (palette.sheetScrim.alpha * backdropAlpha.value * (1f - dragProgress * 0.7f)).coerceIn(0f, 0.7f)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = dimAlpha))
+                .background(palette.sheetScrim.copy(alpha = dimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -320,20 +308,13 @@ private fun GlassInteractiveSheet(
                                 change.consume()
                                 tracker.addPosition(change.uptimeMillis, change.position)
                                 rawDragY += dragAmount
-                                val mapped = if (rawDragY < 0f) {
-                                    rubberBandOffset(rawDragY, dimension = 140f)
-                                } else {
-                                    rawDragY
-                                }
+                                val mapped = if (rawDragY < 0f) rubberBandOffset(rawDragY, 140f) else rawDragY
                                 scope.launch { sheetOffsetY.snapTo(mapped) }
                             },
                             onDragCancel = {
                                 rawDragY = 0f
                                 scope.launch {
-                                    sheetOffsetY.animateTo(
-                                        0f,
-                                        if (reducedMotion) snap() else MotionTokens.SpringBouncy
-                                    )
+                                    sheetOffsetY.animateTo(0f, if (reducedMotion) snap() else MotionTokens.DropletSpring)
                                 }
                             },
                             onDragEnd = {
@@ -344,11 +325,7 @@ private fun GlassInteractiveSheet(
                                 } else {
                                     rawDragY = 0f
                                     scope.launch {
-                                        sheetOffsetY.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = if (reducedMotion) snap() else MotionTokens.SpringBouncy,
-                                            initialVelocity = velY
-                                        )
+                                        sheetOffsetY.animateTo(0f, if (reducedMotion) snap() else MotionTokens.DropletSpring, velY)
                                     }
                                 }
                             }
@@ -360,11 +337,12 @@ private fun GlassInteractiveSheet(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                topColor = Color(0xFAFFFFFF),
-                bottomColor = Color(0xF5F6F7FA),
-                rimBright = Color.White,
-                rimDim = Color(0xCCE2E5EC),
-                shadowElevation = 22.dp
+                topColor = palette.sheetTopFill,
+                bottomColor = palette.sheetBottomFill,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
+                shadowElevation = 22.dp,
+                enableBlur = true
             ) {
                 Column(
                     modifier = Modifier
@@ -378,7 +356,7 @@ private fun GlassInteractiveSheet(
                             .padding(top = 4.dp, bottom = 14.dp)
                             .size(width = 42.dp, height = 4.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFD5D8E0))
+                            .background(palette.sheetHandle)
                     )
                     content(::dismissFast)
                 }
@@ -392,6 +370,7 @@ private fun AnimatedGlassDialog(
     onDismiss: () -> Unit,
     content: @Composable (dismissDialog: () -> Unit) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val scale = remember { Animatable(if (reducedMotion) 1f else 0.93f) }
@@ -424,7 +403,7 @@ private fun AnimatedGlassDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f * alpha.value))
+                .background(palette.sheetScrim.copy(alpha = palette.sheetScrim.alpha * alpha.value))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -447,9 +426,12 @@ private fun AnimatedGlassDialog(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(24.dp),
-                topColor = Color(0xFCFFFFFF),
-                bottomColor = Color(0xF5F7F8FC),
-                shadowElevation = 20.dp
+                topColor = palette.sheetTopFill,
+                bottomColor = palette.sheetBottomFill,
+                rimBright = palette.glassRimBright,
+                rimDim = palette.cardBorder,
+                shadowElevation = 20.dp,
+                enableBlur = true
             ) {
                 content(::dismissSmooth)
             }
@@ -467,6 +449,7 @@ fun FileActionsSheet(
     onDetails: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val palette = GlassColors
     GlassInteractiveSheet(onDismiss = onDismiss) { dismissSheet ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             FileIconTile(file = file, size = 46.dp)
@@ -474,7 +457,7 @@ fun FileActionsSheet(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = file.name,
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -482,57 +465,42 @@ fun FileActionsSheet(
                 )
                 Text(
                     text = if (file.isDirectory) "${file.childCount} items" else formatBytes(file.sizeBytes),
-                    color = VaultColors.TextMuted,
+                    color = palette.textMuted,
                     fontSize = 12.sp
                 )
             }
         }
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
         Spacer(Modifier.height(8.dp))
 
         SheetActionItem(
             icon = if (file.isDirectory) Icons.Rounded.FolderOpen else Icons.AutoMirrored.Rounded.OpenInNew,
             label = if (file.isDirectory) "Open Folder" else "Open With",
-            onClick = {
-                dismissSheet()
-                onOpenWith()
-            }
+            onClick = { dismissSheet(); onOpenWith() }
         )
         if (!file.isDirectory) {
             SheetActionItem(
                 icon = Icons.Rounded.Share,
                 label = "Share",
-                onClick = {
-                    dismissSheet()
-                    onShare()
-                }
+                onClick = { dismissSheet(); onShare() }
             )
         }
         SheetActionItem(
             icon = Icons.Rounded.DriveFileRenameOutline,
             label = "Rename",
-            onClick = {
-                dismissSheet()
-                onRename()
-            }
+            onClick = { dismissSheet(); onRename() }
         )
         SheetActionItem(
             icon = Icons.Rounded.Info,
             label = "Details",
-            onClick = {
-                dismissSheet()
-                onDetails()
-            }
+            onClick = { dismissSheet(); onDetails() }
         )
         SheetActionItem(
             icon = Icons.Rounded.DeleteOutline,
             label = "Delete",
             tint = VaultColors.CatDocuments,
-            onClick = {
-                dismissSheet()
-                onDelete()
-            }
+            onClick = { dismissSheet(); onDelete() }
         )
         Spacer(Modifier.height(10.dp))
     }
@@ -542,40 +510,28 @@ fun FileActionsSheet(
 private fun SheetActionItem(
     icon: ImageVector,
     label: String,
-    tint: Color = VaultColors.TextPrimary,
+    tint: Color? = null,
     onClick: () -> Unit
 ) {
+    val palette = GlassColors
+    val resolvedTint = tint ?: palette.textPrimary
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(14.dp))
+            .liquidDropletPress(haptic = true, shape = RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(22.dp)
-        )
+        Icon(imageVector = icon, contentDescription = label, tint = resolvedTint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
-        Text(
-            text = label,
-            color = tint,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Text(text = label, color = resolvedTint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-fun CreateFolderDialog(
-    parentPath: String,
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit
-) {
+fun CreateFolderDialog(parentPath: String, onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     GlassInputDialog(
         title = "New Folder",
@@ -590,11 +546,7 @@ fun CreateFolderDialog(
 }
 
 @Composable
-fun RenameFileDialog(
-    file: VaultFile,
-    onDismiss: () -> Unit,
-    onRename: (String) -> Unit
-) {
+fun RenameFileDialog(file: VaultFile, onDismiss: () -> Unit, onRename: (String) -> Unit) {
     var name by remember(file.path) { mutableStateOf(file.name) }
     GlassInputDialog(
         title = "Rename",
@@ -619,68 +571,43 @@ private fun GlassInputDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val palette = GlassColors
     AnimatedGlassDialog(onDismiss = onDismiss) { dismissDialog ->
         Column(modifier = Modifier.padding(22.dp)) {
-            Text(
-                text = title,
-                color = VaultColors.TextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Text(text = title, color = palette.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                color = VaultColors.TextMuted,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(text = subtitle, color = palette.textMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                placeholder = { Text(placeholder, color = VaultColors.TextMuted) },
+                placeholder = { Text(placeholder, color = palette.textMuted) },
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = VaultColors.TextPrimary,
-                    unfocusedTextColor = VaultColors.TextPrimary,
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
                     focusedBorderColor = VaultColors.CatPhotos,
-                    unfocusedBorderColor = VaultColors.CardHairline,
+                    unfocusedBorderColor = palette.cardBorder,
                     cursorColor = VaultColors.CatPhotos
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = dismissDialog) {
-                    Text("Cancel", color = VaultColors.TextMuted)
+                    Text("Cancel", color = palette.textMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(VaultColors.ObsidianCtaTop, VaultColors.ObsidianCtaBottom)
-                            )
-                        )
-                        .clickable {
-                            onConfirm()
-                            dismissDialog()
-                        }
+                        .background(Brush.verticalGradient(listOf(palette.ctaBgTop, palette.ctaBgBottom)))
+                        .clickable { onConfirm(); dismissDialog() }
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text(
-                        text = confirmLabel,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Text(text = confirmLabel, color = palette.ctaText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -688,52 +615,38 @@ private fun GlassInputDialog(
 }
 
 @Composable
-fun DeleteConfirmDialog(
-    file: VaultFile,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
+fun DeleteConfirmDialog(file: VaultFile, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val palette = GlassColors
     AnimatedGlassDialog(onDismiss = onDismiss) { dismissDialog ->
         Column(modifier = Modifier.padding(22.dp)) {
             Text(
                 text = "Delete ${if (file.isDirectory) "Folder" else "File"}?",
-                color = VaultColors.TextPrimary,
+                color = palette.textPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "\"${file.name}\" will be permanently removed from your device storage.",
-                color = VaultColors.TextSecondary,
+                color = palette.textSecondary,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
             Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = dismissDialog) {
-                    Text("Cancel", color = VaultColors.TextMuted)
+                    Text("Cancel", color = palette.textMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
+                        .liquidDropletPress(haptic = true, shape = CircleShape)
                         .clip(CircleShape)
                         .background(VaultColors.CatDocuments)
-                        .clickable {
-                            onConfirm()
-                            dismissDialog()
-                        }
+                        .clickable { onConfirm(); dismissDialog() }
                         .padding(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text(
-                        text = "Delete",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Text(text = "Delete", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -741,11 +654,8 @@ fun DeleteConfirmDialog(
 }
 
 @Composable
-fun FileDetailsDialog(
-    file: VaultFile,
-    dimensions: Pair<Int, Int>? = null,
-    onDismiss: () -> Unit
-) {
+fun FileDetailsDialog(file: VaultFile, dimensions: Pair<Int, Int>? = null, onDismiss: () -> Unit) {
+    val palette = GlassColors
     AnimatedGlassDialog(onDismiss = onDismiss) { dismissDialog ->
         Column(modifier = Modifier.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -753,7 +663,7 @@ fun FileDetailsDialog(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = file.name,
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -761,7 +671,7 @@ fun FileDetailsDialog(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
+            HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
             Spacer(Modifier.height(12.dp))
             DetailRow("Type", if (file.isDirectory) "Folder" else file.mimeType)
             DetailRow(
@@ -785,10 +695,11 @@ fun FileDetailsDialog(
 
 @Composable
 private fun DetailRow(label: String, value: String) {
+    val palette = GlassColors
     Column(modifier = Modifier.padding(vertical = 5.dp)) {
-        Text(text = label, color = VaultColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(text = label, color = palette.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(2.dp))
-        Text(text = value, color = VaultColors.TextPrimary, fontSize = 13.sp)
+        Text(text = value, color = palette.textPrimary, fontSize = 13.sp)
     }
 }
 
@@ -799,6 +710,7 @@ fun JunkCleanSheet(
     onDismiss: () -> Unit,
     onConfirmClean: () -> Unit
 ) {
+    val palette = GlassColors
     GlassInteractiveSheet(onDismiss = onDismiss) { dismissSheet ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -819,7 +731,7 @@ fun JunkCleanSheet(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isScanning) "Scanning Cache..." else "Ready to Clean",
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -829,7 +741,7 @@ fun JunkCleanSheet(
                     } else {
                         "${formatCount(result?.totalCount ?: 0)} reclaimable items • ${formatBytes(result?.totalBytes ?: 0L)}"
                     },
-                    color = VaultColors.TextMuted,
+                    color = palette.textMuted,
                     fontSize = 13.sp
                 )
             }
@@ -838,12 +750,7 @@ fun JunkCleanSheet(
         Spacer(Modifier.height(16.dp))
 
         if (isScanning) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = VaultColors.CatPhotos)
             }
         } else if (result == null || result.totalCount == 0) {
@@ -851,23 +758,15 @@ fun JunkCleanSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFFF6F7FA))
-                    .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(18.dp))
+                    .background(palette.segmentedTrack.copy(alpha = 0.65f))
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = VaultColors.AccentEmerald,
-                        modifier = Modifier.size(24.dp)
-                    )
+                Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = VaultColors.AccentEmerald, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = "Your storage is clean! No residual cache, empty directories, or temp files found.",
-                        color = VaultColors.TextSecondary,
+                        color = palette.textSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
                     )
@@ -876,43 +775,39 @@ fun JunkCleanSheet(
             Spacer(Modifier.height(16.dp))
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp),
+                modifier = Modifier.fillMaxWidth().height(220.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(result.items.take(40), key = { it.path }) { item ->
+                items(
+                    items = result.items.take(40),
+                    key = { it.path },
+                    contentType = { "junk_item" }
+                ) { item ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White)
-                            .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(14.dp))
+                            .background(palette.cardBg)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.name,
-                                    color = VaultColors.TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = item.reason,
-                                    color = VaultColors.TextMuted,
-                                    fontSize = 11.sp
-                                )
+                                Text(text = item.reason, color = palette.textMuted, fontSize = 11.sp)
                             }
                             Text(
                                 text = formatBytes(item.sizeBytes),
-                                color = VaultColors.TextSecondary,
+                                color = palette.textSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -920,31 +815,25 @@ fun JunkCleanSheet(
                     }
                 }
                 if (result.emptyDirs.isNotEmpty()) {
-                    item {
+                    item(key = "empty_dirs", contentType = "junk_summary") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White)
-                                .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(14.dp))
+                                .background(palette.cardBg)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "${result.emptyDirs.size} empty directories",
-                                    color = VaultColors.TextPrimary,
+                                    color = palette.textPrimary,
                                     fontSize = 13.sp,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = "Safe remove",
-                                    color = VaultColors.TextMuted,
-                                    fontSize = 11.sp
-                                )
+                                Text(text = "Safe remove", color = palette.textMuted, fontSize = 11.sp)
                             }
                         }
                     }
@@ -957,25 +846,15 @@ fun JunkCleanSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .liquidGlassPress(scaleDown = 0.96f, shape = CircleShape)
+                    .liquidDropletPress(haptic = true, shape = CircleShape)
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                VaultColors.ObsidianCtaTop,
-                                VaultColors.ObsidianCtaBottom
-                            )
-                        )
-                    )
-                    .clickable {
-                        onConfirmClean()
-                        dismissSheet()
-                    },
+                    .background(Brush.verticalGradient(listOf(palette.ctaBgTop, palette.ctaBgBottom)))
+                    .clickable { onConfirmClean(); dismissSheet() },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Clean ${formatBytes(result.totalBytes)} Now",
-                    color = Color.White,
+                    color = palette.ctaText,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )

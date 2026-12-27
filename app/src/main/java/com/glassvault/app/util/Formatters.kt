@@ -151,6 +151,24 @@ fun isImageFile(fileName: String): Boolean {
     return fileName.substringAfterLast('.', "").lowercase() in imageExtensions
 }
 
+private val playableVideoExtensions = setOf("mp4", "mkv", "webm", "mov", "3gp", "m4v", "avi")
+
+fun isVideoFile(fileName: String): Boolean {
+    return fileName.substringAfterLast('.', "").lowercase() in playableVideoExtensions
+}
+
+fun formatDurationMs(durationMs: Long): String {
+    val totalSeconds = (durationMs.coerceAtLeast(0L) / 1000L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%d:%02d", minutes, seconds)
+    }
+}
+
 fun classifyFileCategory(fileName: String, mimeType: String?): FileCategory {
     val ext = fileName.substringAfterLast('.', "").lowercase()
     val mime = mimeType?.lowercase().orEmpty()

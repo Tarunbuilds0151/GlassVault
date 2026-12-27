@@ -184,7 +184,8 @@ fun PhotoViewerScreen(
                 topColor = Color(0xCC1E2028),
                 bottomColor = Color(0xDD111318),
                 rimBright = Color.White.copy(alpha = 0.24f),
-                rimDim = Color.White.copy(alpha = 0.06f)
+                rimDim = Color.White.copy(alpha = 0.06f),
+                enableBlur = true
             ) {
                 Row(
                     modifier = Modifier

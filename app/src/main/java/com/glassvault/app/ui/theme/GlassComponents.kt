@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -101,7 +102,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
 import coil.request.ImageRequest
+import coil.request.videoFrameMillis
 import com.glassvault.app.model.FileCategory
 import com.glassvault.app.model.FolderSummary
 import com.glassvault.app.model.NavTab
@@ -110,6 +113,7 @@ import com.glassvault.app.model.VaultFile
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatCount
 import com.glassvault.app.util.isImageFile
+import com.glassvault.app.util.isVideoFile
 import java.io.File
 import kotlin.math.abs
 
@@ -118,11 +122,13 @@ fun AmbientCanvasBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = GlassColors
     val enhancedBlur = LocalEnhancedBlur.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(VaultColors.PearlCanvas)
+            .background(palette.canvas)
     ) {
         Canvas(
             modifier = Modifier
@@ -131,8 +137,8 @@ fun AmbientCanvasBackground(
                     if (enhancedBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         Modifier.graphicsLayer {
                             renderEffect = AndroidRenderEffect.createBlurEffect(
-                                48f,
-                                48f,
+                                42f,
+                                42f,
                                 Shader.TileMode.CLAMP
                             ).asComposeRenderEffect()
                         }
@@ -141,32 +147,37 @@ fun AmbientCanvasBackground(
                     }
                 )
         ) {
-            // Luminous pure white top-left ambient studio glow
+            val primaryRadius = size.width * 0.90f
+            val primaryCenter = if (palette.isDark) {
+                Offset(size.width * 0.72f, size.height * 0.14f)
+            } else {
+                Offset(size.width * 0.18f, size.height * 0.08f)
+            }
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        VaultColors.PureWhiteGlow.copy(alpha = 0.95f),
-                        VaultColors.PureWhiteGlow.copy(alpha = 0.45f),
+                        palette.canvasGlowPrimary.copy(alpha = if (palette.isDark) 0.72f else 0.92f),
+                        palette.canvasGlowPrimary.copy(alpha = if (palette.isDark) 0.18f else 0.35f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width * 0.16f, size.height * 0.10f),
-                    radius = size.width * 0.92f
+                    center = primaryCenter,
+                    radius = primaryRadius
                 ),
-                radius = size.width * 0.92f,
-                center = Offset(size.width * 0.16f, size.height * 0.10f)
+                radius = primaryRadius,
+                center = primaryCenter
             )
-            // Subtle cool pearl reflection on lower right
+            val secondaryCenter = Offset(size.width * 0.85f, size.height * 0.54f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFFFFFF).copy(alpha = 0.60f),
+                        palette.canvasGlowSecondary.copy(alpha = if (palette.isDark) 0.35f else 0.55f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width * 0.85f, size.height * 0.55f),
-                    radius = size.width * 0.72f
+                    center = secondaryCenter,
+                    radius = size.width * 0.70f
                 ),
-                radius = size.width * 0.72f,
-                center = Offset(size.width * 0.85f, size.height * 0.55f)
+                radius = size.width * 0.70f,
+                center = secondaryCenter
             )
         }
         content()
@@ -175,10 +186,12 @@ fun AmbientCanvasBackground(
 
 fun Modifier.glassSurface(
     shape: Shape = RoundedCornerShape(24.dp),
-    topColor: Color = VaultColors.GlassTopFill,
-    bottomColor: Color = VaultColors.GlassBottomFill,
-    rimBright: Color = VaultColors.GlassRimBright,
-    rimDim: Color = VaultColors.GlassRimDim,
+    topColor: Color,
+    bottomColor: Color,
+    rimBright: Color,
+    rimDim: Color,
+    innerSheen: Color = Color.Transparent,
+    refractionBottom: Color = Color.Transparent,
     borderWidth: Dp = 1.dp
 ): Modifier = this
     .clip(shape)
@@ -187,19 +200,26 @@ fun Modifier.glassSurface(
         shape = shape
     )
     .drawBehind {
-        // Pure white top inner sheen
-        drawLine(
-            brush = Brush.horizontalGradient(
-                listOf(
-                    Color.Transparent,
-                    VaultColors.GlassSheen,
-                    Color.Transparent
-                )
-            ),
-            start = Offset(size.width * 0.10f, 1.5f),
-            end = Offset(size.width * 0.90f, 1.5f),
-            strokeWidth = 2.5f
-        )
+        if (innerSheen.alpha > 0.01f) {
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, innerSheen, Color.Transparent)
+                ),
+                start = Offset(size.width * 0.08f, 1.5f),
+                end = Offset(size.width * 0.92f, 1.5f),
+                strokeWidth = 2.2f
+            )
+        }
+        if (refractionBottom.alpha > 0.01f) {
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, refractionBottom, Color.Transparent)
+                ),
+                start = Offset(size.width * 0.14f, size.height - 1.5f),
+                end = Offset(size.width * 0.86f, size.height - 1.5f),
+                strokeWidth = 2f
+            )
+        }
     }
     .border(
         width = borderWidth,
@@ -215,28 +235,37 @@ fun Modifier.glassSurface(
 fun GlassSurfaceBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
-    topColor: Color = VaultColors.GlassTopFill,
-    bottomColor: Color = VaultColors.GlassBottomFill,
-    rimBright: Color = VaultColors.GlassRimBright,
-    rimDim: Color = VaultColors.GlassRimDim,
+    topColor: Color? = null,
+    bottomColor: Color? = null,
+    rimBright: Color? = null,
+    rimDim: Color? = null,
     shadowElevation: Dp = 10.dp,
+    enableBlur: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val enhancedBlur = LocalEnhancedBlur.current
+    val palette = GlassColors
+    val enhancedBlur = LocalEnhancedBlur.current && enableBlur
+    val resolvedTop = topColor ?: palette.glassTopFill
+    val resolvedBottom = bottomColor ?: palette.glassBottomFill
+    val resolvedRimBright = rimBright ?: palette.glassRimBright
+    val resolvedRimDim = rimDim ?: palette.glassRimDim
+
     Box(
         modifier = modifier
             .shadow(
                 elevation = shadowElevation,
                 shape = shape,
-                ambientColor = VaultColors.AmbientShadow,
-                spotColor = VaultColors.AmbientShadow
+                ambientColor = palette.ambientShadow,
+                spotColor = palette.ambientShadow
             )
             .glassSurface(
                 shape = shape,
-                topColor = topColor,
-                bottomColor = bottomColor,
-                rimBright = rimBright,
-                rimDim = rimDim
+                topColor = resolvedTop,
+                bottomColor = resolvedBottom,
+                rimBright = resolvedRimBright,
+                rimDim = resolvedRimDim,
+                innerSheen = palette.glassSheen,
+                refractionBottom = if (enableBlur) palette.glassRefractionBottom else Color.Transparent
             )
     ) {
         if (enhancedBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -245,15 +274,15 @@ fun GlassSurfaceBox(
                     .matchParentSize()
                     .graphicsLayer {
                         renderEffect = AndroidRenderEffect.createBlurEffect(
-                            20f,
-                            20f,
+                            18f,
+                            18f,
                             Shader.TileMode.CLAMP
                         ).asComposeRenderEffect()
                     }
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = if (palette.isDark) 0.06f else 0.28f),
                                 Color.Transparent
                             )
                         )
@@ -271,60 +300,65 @@ fun StackedGlassHeroCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = GlassColors
     val shape = RoundedCornerShape(cornerRadius)
+    val stripShape = RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius)
+
     Box(modifier = modifier.fillMaxWidth()) {
-        // Second subtle stacked translucent white lip peeking below
+        // Subtle second deeper strip
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth(0.84f)
-                .height(22.dp)
-                .padding(top = 8.dp)
+                .fillMaxWidth(0.86f)
+                .height(18.dp)
+                .padding(top = 6.dp)
                 .glassSurface(
-                    shape = RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius),
-                    topColor = Color(0x8CFFFFFF),
-                    bottomColor = Color(0x66ECEFF6),
-                    rimBright = Color.White.copy(alpha = 0.85f),
-                    rimDim = Color(0x66E2E5EC)
+                    shape = stripShape,
+                    topColor = if (palette.isDark) Color(0x66111626) else Color(0x99DFE5F0),
+                    bottomColor = if (palette.isDark) Color(0x4D0B0E1A) else Color(0x80CFD8E8),
+                    rimBright = if (palette.isDark) Color(0x20FFFFFF) else Color(0xE6FFFFFF),
+                    rimDim = if (palette.isDark) Color(0x08FFFFFF) else Color(0x80CBD4E4)
                 )
         )
-        // First stacked glass strip peeking 5.dp below card
+        // First translucent lip peeking below hero
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 4.dp)
-                .fillMaxWidth(0.92f)
-                .height(24.dp)
+                .padding(bottom = 3.dp)
+                .fillMaxWidth(0.93f)
+                .height(20.dp)
                 .glassSurface(
-                    shape = RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius),
-                    topColor = Color(0xB8FFFFFF),
-                    bottomColor = Color(0x99F0F3F9),
-                    rimBright = Color.White.copy(alpha = 0.90f),
-                    rimDim = Color(0x80E2E5EC)
+                    shape = stripShape,
+                    topColor = if (palette.isDark) Color(0x99182038) else Color(0xCCF0F3F9),
+                    bottomColor = if (palette.isDark) Color(0x7A101526) else Color(0xB8E2E7F2),
+                    rimBright = if (palette.isDark) Color(0x29FFFFFF) else Color(0xFFFFFFFF),
+                    rimDim = if (palette.isDark) Color(0x0AFFFFFF) else Color(0x99CFD7E6)
                 )
         )
-        // Main luminous white frosted hero card
+        // Main hero container
         Box(
             modifier = Modifier
-                .padding(bottom = 9.dp)
+                .padding(bottom = 7.dp)
                 .fillMaxWidth()
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 14.dp,
                     shape = shape,
-                    ambientColor = Color.Black.copy(alpha = 0.07f),
-                    spotColor = Color.Black.copy(alpha = 0.08f)
+                    ambientColor = palette.ambientShadow,
+                    spotColor = palette.ambientShadow
                 )
                 .glassSurface(
                     shape = shape,
-                    topColor = Color(0xF5FFFFFF),
-                    bottomColor = Color(0xE8F8F9FC),
-                    rimBright = Color(0xF2FFFFFF),
-                    rimDim = Color(0x99E2E5EC)
+                    topColor = if (palette.isDark) Color(0xE81A2238) else Color(0xFFFFFFFF),
+                    bottomColor = if (palette.isDark) Color(0xE6111626) else Color(0xF8F9FBFF),
+                    rimBright = if (palette.isDark) Color(0x38FFFFFF) else Color(0xFFFFFFFF),
+                    rimDim = palette.cardBorder,
+                    innerSheen = palette.glassSheen,
+                    refractionBottom = palette.glassRefractionBottom
                 )
                 .then(
                     if (onClick != null) {
                         Modifier
-                            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = shape)
+                            .liquidDropletPress(haptic = true, shape = shape)
                             .clickable(onClick = onClick)
                     } else {
                         Modifier
@@ -341,29 +375,32 @@ fun GlassCircleButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconTint: Color = VaultColors.IconCharcoal,
-    topColor: Color = VaultColors.GlassTopFill,
-    bottomColor: Color = VaultColors.GlassBottomFill,
-    rimBright: Color = VaultColors.GlassRimBright,
-    rimDim: Color = VaultColors.GlassRimDim
+    size: Dp = 42.dp,
+    iconTint: Color? = null,
+    topColor: Color? = null,
+    bottomColor: Color? = null,
+    rimBright: Color? = null,
+    rimDim: Color? = null,
+    enableBlur: Boolean = false
 ) {
+    val palette = GlassColors
     GlassSurfaceBox(
         modifier = modifier
             .size(size)
-            .liquidGlassPress(scaleDown = 0.92f, shape = CircleShape)
+            .liquidDropletPress(haptic = true, shape = CircleShape)
             .clickable(onClick = onClick),
         shape = CircleShape,
-        topColor = topColor,
-        bottomColor = bottomColor,
-        rimBright = rimBright,
-        rimDim = rimDim,
-        shadowElevation = 8.dp
+        topColor = topColor ?: palette.cardBg,
+        bottomColor = bottomColor ?: palette.glassBottomFill,
+        rimBright = rimBright ?: palette.glassRimBright,
+        rimDim = rimDim ?: palette.cardBorder,
+        shadowElevation = 8.dp,
+        enableBlur = enableBlur
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = iconTint,
+            tint = iconTint ?: palette.iconPrimary,
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(20.dp)
@@ -379,6 +416,7 @@ fun GlassSearchBar(
     modifier: Modifier = Modifier,
     trailingActions: (@Composable () -> Unit)? = null
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     var isFocused by remember { mutableStateOf(false) }
 
@@ -396,7 +434,7 @@ fun GlassSearchBar(
     GlassSurfaceBox(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(48.dp)
             .graphicsLayer {
                 scaleX = focusScale
                 scaleY = focusScale
@@ -419,9 +457,11 @@ fun GlassSearchBar(
                 }
             ),
         shape = RoundedCornerShape(16.dp),
-        topColor = Color(0xCCFFFFFF),
-        bottomColor = Color(0xBAFFFFFF),
-        shadowElevation = 8.dp
+        topColor = palette.cardBg,
+        bottomColor = if (palette.isDark) Color(0xCC131726) else Color(0xF5FBFBFD),
+        rimBright = palette.glassRimBright,
+        rimDim = palette.cardBorder,
+        shadowElevation = 9.dp
     ) {
         Row(
             modifier = Modifier
@@ -433,7 +473,7 @@ fun GlassSearchBar(
                 if (query.isEmpty()) {
                     Text(
                         text = placeholder,
-                        color = VaultColors.TextMuted,
+                        color = palette.textMuted,
                         fontSize = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -444,12 +484,12 @@ fun GlassSearchBar(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = TextStyle(
-                        color = VaultColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     ),
                     cursorBrush = Brush.verticalGradient(
-                        listOf(VaultColors.CatPhotos, VaultColors.TextPrimary)
+                        listOf(VaultColors.CatPhotos, palette.textPrimary)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -472,7 +512,7 @@ fun GlassSearchBar(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Clear search",
-                        tint = VaultColors.TextMuted,
+                        tint = palette.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -484,12 +524,35 @@ fun GlassSearchBar(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Search",
-                    tint = if (isFocused) VaultColors.CatPhotos else VaultColors.TextMuted,
+                    tint = if (isFocused) VaultColors.CatPhotos else palette.textMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
     }
+}
+
+/**
+ * Subtle bottom edge fade scrim beneath the floating dock so scrolled list text dissolves cleanly.
+ */
+@Composable
+fun BottomDockFadeScrim(modifier: Modifier = Modifier) {
+    val palette = GlassColors
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(106.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        palette.canvas.copy(alpha = 0.72f),
+                        palette.canvas.copy(alpha = 0.94f)
+                    )
+                )
+            )
+    )
 }
 
 @Composable
@@ -501,6 +564,7 @@ fun FloatingLiquidDock(
     isCreateFolderOpen: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val haptic = LocalHapticFeedback.current
     val tabs = remember {
@@ -518,25 +582,24 @@ fun FloatingLiquidDock(
         label = "dockScrollScale"
     )
     val dockAlpha by animateFloatAsState(
-        targetValue = if (isCompacted) 0.86f else 1f,
-        animationSpec = tween(durationMillis = 220),
+        targetValue = if (isCompacted) 0.88f else 1f,
+        animationSpec = tween(durationMillis = 200),
         label = "dockScrollAlpha"
     )
     val addRotation by animateFloatAsState(
         targetValue = if (isCreateFolderOpen && !reducedMotion) 45f else 0f,
-        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringBouncy,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
         label = "addFabRotation"
     )
 
     val selectedIndex = tabs.indexOfFirst { it.first == currentTab }.coerceAtLeast(0)
     var isDraggingTabs by remember { mutableStateOf(false) }
-    var dragRatioX by remember { mutableFloatStateOf(0f) }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
             .height(64.dp)
             .graphicsLayer {
                 scaleX = dockScale
@@ -545,32 +608,29 @@ fun FloatingLiquidDock(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Frosted Milky-White Glass Capsule (64.dp height)
+        // Left Optical Liquid-Glass Capsule
         GlassSurfaceBox(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
             shape = CircleShape,
-            topColor = Color(0xDBFFFFFF),
-            bottomColor = Color(0xBDFFFFFF),
-            rimBright = Color(0xEBFFFFFF),
-            rimDim = Color(0x8CE2E5EC),
-            shadowElevation = 14.dp
+            topColor = palette.dockTopFill,
+            bottomColor = palette.dockBottomFill,
+            rimBright = if (palette.isDark) Color(0x47FFFFFF) else Color(0xFFFFFFFF),
+            rimDim = if (palette.isDark) Color(0x10FFFFFF) else Color(0xCCD8DFEB),
+            shadowElevation = 18.dp,
+            enableBlur = true
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 5.dp, vertical = 5.dp)
-                    .pointerInput(tabs.size) {
+                    .pointerInput(tabs.size, currentTab) {
                         detectHorizontalDragGestures(
-                            onDragStart = { start ->
-                                isDraggingTabs = true
-                                dragRatioX = (start.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            },
+                            onDragStart = { isDraggingTabs = true },
                             onHorizontalDrag = { change, _ ->
                                 change.consume()
                                 val ratio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 0.999f)
-                                dragRatioX = ratio
                                 val hoveredIdx = (ratio * tabs.size).toInt().coerceIn(0, tabs.lastIndex)
                                 val targetTab = tabs[hoveredIdx].first
                                 if (targetTab != currentTab) {
@@ -587,41 +647,41 @@ fun FloatingLiquidDock(
                 val targetOffset = tabWidth * selectedIndex
                 val indicatorOffset by animateDpAsState(
                     targetValue = targetOffset,
-                    animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec(),
-                    label = "liquidLoupeOffset"
+                    animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
+                    label = "liquidDropletOffset"
                 )
 
                 val travelFraction = if (tabWidth.value > 0f && !reducedMotion) {
                     val distFrac = (abs(indicatorOffset.value - targetOffset.value) / tabWidth.value).coerceIn(0f, 1f)
-                    if (isDraggingTabs) maxOf(distFrac, 0.9f) else distFrac
+                    if (isDraggingTabs) maxOf(distFrac, 0.85f) else distFrac
                 } else {
                     0f
                 }
 
-                // Pinch + Spread + Spring elevated pure-white active pill
+                // Minimalistic liquid droplet stretch-and-settle indicator (1.08x / 0.92y mid-flight)
                 Box(
                     modifier = Modifier
                         .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
                         .width(tabWidth)
                         .fillMaxHeight()
                         .graphicsLayer {
-                            scaleX = 1f + 0.12f * travelFraction
+                            scaleX = 1f + 0.08f * travelFraction
                             scaleY = 1f - 0.08f * travelFraction
                         }
                         .shadow(
-                            elevation = 6.dp,
+                            elevation = if (palette.isDark) 4.dp else 7.dp,
                             shape = CircleShape,
-                            ambientColor = Color.Black.copy(alpha = 0.08f),
-                            spotColor = Color.Black.copy(alpha = 0.08f)
+                            ambientColor = palette.dockShadow,
+                            spotColor = palette.dockShadow
                         )
                         .clip(CircleShape)
-                        .background(VaultColors.CardWhite, CircleShape)
+                        .background(palette.dockIndicatorBg, CircleShape)
                         .border(
                             width = 1.dp,
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White,
-                                    Color(0x99E8EAF0)
+                                    palette.dockIndicatorRimTop,
+                                    palette.dockIndicatorRimBottom
                                 )
                             ),
                             shape = CircleShape
@@ -635,13 +695,13 @@ fun FloatingLiquidDock(
                     tabs.forEach { (tab, icon) ->
                         val selected = currentTab == tab
                         val tint by animateColorAsState(
-                            targetValue = if (selected) VaultColors.IconCharcoal else VaultColors.IconSilver,
+                            targetValue = if (selected) palette.iconPrimary else palette.iconMuted,
                             animationSpec = tween(180),
                             label = "dockTint"
                         )
                         val iconLift by animateFloatAsState(
-                            targetValue = if (selected && !reducedMotion) 1.05f else 0.96f,
-                            animationSpec = if (reducedMotion) snap() else MotionTokens.SpringSnappy,
+                            targetValue = if (selected && !reducedMotion) 1.04f else 0.95f,
+                            animationSpec = if (reducedMotion) snap() else MotionTokens.DropletSpring,
                             label = "dockIconScale"
                         )
 
@@ -650,7 +710,7 @@ fun FloatingLiquidDock(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(CircleShape)
-                                .liquidGlassPress(scaleDown = 0.94f, haptic = true, shape = CircleShape)
+                                .liquidDropletPress(haptic = true, shape = CircleShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
@@ -665,25 +725,12 @@ fun FloatingLiquidDock(
                                     scaleY = iconLift
                                 }
                             ) {
-                                // Layered duotone subtle halo behind active icon
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (selected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .background(
-                                                    VaultColors.IconCharcoal.copy(alpha = 0.07f),
-                                                    CircleShape
-                                                )
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = tab.label,
-                                        tint = tint,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = tab.label,
+                                    tint = tint,
+                                    modifier = Modifier.size(19.dp)
+                                )
                                 Spacer(Modifier.height(1.dp))
                                 Text(
                                     text = tab.label,
@@ -701,26 +748,32 @@ fun FloatingLiquidDock(
 
         Spacer(Modifier.width(12.dp))
 
-        // Right Detached 64.dp Frosted White Glass Circle '+' Button
+        // Detached 64.dp Liquid Glass '+' Button
         GlassSurfaceBox(
             modifier = Modifier
                 .size(64.dp)
-                .liquidGlassPress(scaleDown = 0.90f, haptic = true, shape = CircleShape)
+                .liquidDropletPress(
+                    haptic = true,
+                    shape = CircleShape,
+                    pressScaleX = 1.04f,
+                    pressScaleY = 0.92f
+                )
                 .clickable(onClick = onAddClick),
             shape = CircleShape,
-            topColor = Color(0xE0FFFFFF),
-            bottomColor = Color(0xC2FFFFFF),
-            rimBright = Color(0xF0FFFFFF),
-            rimDim = Color(0x8CE2E5EC),
-            shadowElevation = 14.dp
+            topColor = palette.dockTopFill,
+            bottomColor = palette.dockBottomFill,
+            rimBright = if (palette.isDark) Color(0x47FFFFFF) else Color(0xFFFFFFFF),
+            rimDim = if (palette.isDark) Color(0x10FFFFFF) else Color(0xCCD8DFEB),
+            shadowElevation = 18.dp,
+            enableBlur = true
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Create folder",
-                tint = VaultColors.IconCharcoal,
+                tint = palette.iconPrimary,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(27.dp)
+                    .size(26.dp)
                     .graphicsLayer { rotationZ = addRotation }
             )
         }
@@ -734,6 +787,7 @@ fun MacOsGlassFolderCard(
     modifier: Modifier = Modifier,
     index: Int = 0
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val (accentColor, iconVector) = when (folder.key) {
         QuickFolderKey.DOWNLOADS -> VaultColors.CatPhotos to Icons.Rounded.Folder
@@ -745,26 +799,29 @@ fun MacOsGlassFolderCard(
     var isPressed by remember { mutableStateOf(false) }
     val sheetLift by animateDpAsState(
         targetValue = if (isPressed && !reducedMotion) (-3).dp else 0.dp,
-        animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec(),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
         label = "folderSheetLift"
     )
+
+    val backPath = remember { Path() }
+    val pocketPath = remember { Path() }
+    val cardShape = remember { RoundedCornerShape(20.dp) }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(138.dp)
             .staggeredGlassReveal(index = index, key = folder.path)
             .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = VaultColors.AmbientShadow,
-                spotColor = VaultColors.AmbientShadow
+                elevation = if (palette.isDark) 12.dp else 10.dp,
+                shape = cardShape,
+                ambientColor = palette.ambientShadow,
+                spotColor = palette.ambientShadow
             )
-            .clip(RoundedCornerShape(22.dp))
-            .liquidGlassPress(
-                scaleDown = 0.95f,
+            .clip(cardShape)
+            .liquidDropletPress(
                 haptic = true,
-                shape = RoundedCornerShape(22.dp),
+                shape = cardShape,
                 onPressChange = { isPressed = it }
             )
             .clickable(onClick = onClick)
@@ -772,104 +829,106 @@ fun MacOsGlassFolderCard(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val r = 22.dp.toPx()
+            val r = 20.dp.toPx()
             val liftPx = sheetLift.toPx()
 
-            // Back frosted folder silhouette with raised top-left tab
+            // Back folder silhouette with distinct raised top-left tab
             val tabWidth = w * 0.44f
             val tabTop = 2.dp.toPx()
-            val bodyTop = 18.dp.toPx()
-            val backPath = Path().apply {
-                moveTo(0f, r)
-                quadraticTo(0f, tabTop, r * 0.8f, tabTop)
-                lineTo(tabWidth - 14.dp.toPx(), tabTop)
-                cubicTo(
-                    tabWidth - 2.dp.toPx(), tabTop,
-                    tabWidth + 4.dp.toPx(), bodyTop,
-                    tabWidth + 16.dp.toPx(), bodyTop
-                )
-                lineTo(w - r, bodyTop)
-                quadraticTo(w, bodyTop, w, bodyTop + r)
-                lineTo(w, h - r)
-                quadraticTo(w, h, w - r, h)
-                lineTo(r, h)
-                quadraticTo(0f, h, 0f, h - r)
-                close()
-            }
+            val bodyTop = 16.dp.toPx()
+            backPath.reset()
+            backPath.moveTo(0f, r)
+            backPath.quadraticTo(0f, tabTop, r * 0.78f, tabTop)
+            backPath.lineTo(tabWidth - 13.dp.toPx(), tabTop)
+            backPath.cubicTo(
+                tabWidth - 2.dp.toPx(), tabTop,
+                tabWidth + 4.dp.toPx(), bodyTop,
+                tabWidth + 15.dp.toPx(), bodyTop
+            )
+            backPath.lineTo(w - r, bodyTop)
+            backPath.quadraticTo(w, bodyTop, w, bodyTop + r)
+            backPath.lineTo(w, h - r)
+            backPath.quadraticTo(w, h, w - r, h)
+            backPath.lineTo(r, h)
+            backPath.quadraticTo(0f, h, 0f, h - r)
+            backPath.close()
+
             drawPath(
                 path = backPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xE8E6EBF5), Color(0xD8DCE3F0))
+                    colors = listOf(palette.folderBackTop, palette.folderBackBottom)
                 )
             )
             drawPath(
                 path = backPath,
-                color = Color.White.copy(alpha = 0.85f),
+                color = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFB5C0D4),
                 style = Stroke(width = 1.dp.toPx())
             )
 
-            // Sheet 1 peeking out from pocket on top-right (lifts upward on touch)
-            val sheet1Top = (12.dp.toPx() + liftPx * 1.15f).coerceAtLeast(4.dp.toPx())
+            // Sheet 1 (accented translucent sheet peeking out)
+            val sheet1Top = (10.dp.toPx() + liftPx * 1.15f).coerceAtLeast(3.dp.toPx())
             drawRoundRect(
                 brush = Brush.linearGradient(
-                    listOf(accentColor.copy(alpha = 0.24f), Color(0xCCFFFFFF))
+                    listOf(
+                        accentColor.copy(alpha = if (palette.isDark) 0.48f else 0.34f),
+                        accentColor.copy(alpha = if (palette.isDark) 0.16f else 0.14f)
+                    )
                 ),
                 topLeft = Offset(w * 0.24f, sheet1Top),
-                size = Size(w * 0.68f, h * 0.40f),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
-            )
-            // Sheet 2 peeking slightly lower (lifts upward on touch)
-            val sheet2Top = (21.dp.toPx() + liftPx).coerceAtLeast(9.dp.toPx())
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    listOf(Color(0xF5FFFFFF), Color(0xD9F2F5FB))
-                ),
-                topLeft = Offset(w * 0.12f, sheet2Top),
-                size = Size(w * 0.80f, h * 0.42f),
-                cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx())
+                size = Size(w * 0.67f, h * 0.38f),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
             )
 
-            // Front translucent milky-white frosted pocket
-            val pocketTop = 32.dp.toPx()
-            val pocketPath = Path().apply {
-                moveTo(0f, pocketTop + 16.dp.toPx())
-                quadraticTo(0f, pocketTop, 16.dp.toPx(), pocketTop)
-                lineTo(w - 16.dp.toPx(), pocketTop)
-                quadraticTo(w, pocketTop, w, pocketTop + 16.dp.toPx())
-                lineTo(w, h - r)
-                quadraticTo(w, h, w - r, h)
-                lineTo(r, h)
-                quadraticTo(0f, h, 0f, h - r)
-                close()
-            }
+            // Sheet 2 (frosted white/slate inner sheet)
+            val sheet2Top = (19.dp.toPx() + liftPx).coerceAtLeast(8.dp.toPx())
+            drawRoundRect(
+                color = palette.folderSheetNeutral,
+                topLeft = Offset(w * 0.12f, sheet2Top),
+                size = Size(w * 0.78f, h * 0.40f),
+                cornerRadius = CornerRadius(13.dp.toPx(), 13.dp.toPx())
+            )
+
+            // Front frosted glass pocket with strong tonal separation
+            val pocketTop = 29.dp.toPx()
+            pocketPath.reset()
+            pocketPath.moveTo(0f, pocketTop + 14.dp.toPx())
+            pocketPath.quadraticTo(0f, pocketTop, 14.dp.toPx(), pocketTop)
+            pocketPath.lineTo(w - 14.dp.toPx(), pocketTop)
+            pocketPath.quadraticTo(w, pocketTop, w, pocketTop + 14.dp.toPx())
+            pocketPath.lineTo(w, h - r)
+            pocketPath.quadraticTo(w, h, w - r, h)
+            pocketPath.lineTo(r, h)
+            pocketPath.quadraticTo(0f, h, 0f, h - r)
+            pocketPath.close()
+
             drawPath(
                 path = pocketPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xEBFFFFFF), Color(0xDDF9FAFD))
+                    colors = listOf(palette.folderPocketTop, palette.folderPocketBottom)
                 )
             )
             drawPath(
                 path = pocketPath,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.95f),
-                        Color(0x99E2E5EC)
+                        palette.glassRimBright,
+                        palette.cardBorder
                     )
                 ),
                 style = Stroke(width = 1.dp.toPx())
             )
-            // Bright pure-white specular lip along front pocket edge
+            // Crisp specular rim along front pocket lip
             drawLine(
                 brush = Brush.horizontalGradient(
                     listOf(
                         Color.Transparent,
-                        Color.White,
+                        palette.folderLipHighlight,
                         Color.Transparent
                     )
                 ),
-                start = Offset(18.dp.toPx(), pocketTop + 1.dp.toPx()),
-                end = Offset(w - 18.dp.toPx(), pocketTop + 1.dp.toPx()),
-                strokeWidth = 1.6.dp.toPx(),
+                start = Offset(16.dp.toPx(), pocketTop + 1.dp.toPx()),
+                end = Offset(w - 16.dp.toPx(), pocketTop + 1.dp.toPx()),
+                strokeWidth = 1.5.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
@@ -877,38 +936,38 @@ fun MacOsGlassFolderCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, top = 46.dp, bottom = 14.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 40.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .background(accentColor.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                    .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(10.dp)),
+                    .size(32.dp)
+                    .background(accentColor.copy(alpha = if (palette.isDark) 0.22f else 0.14f), RoundedCornerShape(9.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = iconVector,
                     contentDescription = folder.name,
                     tint = accentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
 
             Column {
                 Text(
                     text = folder.name,
-                    color = VaultColors.TextPrimary,
+                    color = palette.textPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(1.dp))
                 Text(
-                    text = "${formatCount(folder.fileCount)} files, ${formatBytes(folder.totalBytes)}",
-                    color = VaultColors.TextMuted,
-                    fontSize = 12.sp,
+                    text = "${formatCount(folder.fileCount)} files • ${formatBytes(folder.totalBytes)}",
+                    color = palette.textMuted,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -921,29 +980,66 @@ fun MacOsGlassFolderCard(
 fun FileIconTile(
     file: VaultFile,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp
+    size: Dp = 46.dp
 ) {
+    val palette = GlassColors
     val context = LocalContext.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(13.dp) }
+    val isImg = !file.isDirectory && isImageFile(file.name)
+    val isVid = !file.isDirectory && isVideoFile(file.name)
 
-    if (!file.isDirectory && isImageFile(file.name)) {
+    if (isImg || isVid) {
+        val request = remember(file.path, isVid) {
+            ImageRequest.Builder(context)
+                .data(File(file.path))
+                .size(160)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .crossfade(true)
+                .apply {
+                    if (isVid) videoFrameMillis(1000L)
+                }
+                .build()
+        }
         Box(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(Color(0xFFECEFF6))
-                .border(1.dp, VaultColors.CardHairline, shape)
+                .background(if (palette.isDark) Color(0xFF1D2233) else Color(0xFFE3E7F0))
+                .border(1.dp, palette.cardBorder, shape),
+            contentAlignment = Alignment.Center
         ) {
+            if (isVid) {
+                Icon(
+                    imageVector = Icons.Rounded.Movie,
+                    contentDescription = null,
+                    tint = VaultColors.CatVideos,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(File(file.path))
-                    .size(160)
-                    .crossfade(true)
-                    .build(),
+                model = request,
                 contentDescription = file.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+            if (isVid) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
         }
     } else {
         val (icon, tint) = remember(file.path, file.isDirectory, file.extension) {
@@ -967,8 +1063,8 @@ fun FileIconTile(
             modifier = modifier
                 .size(size)
                 .clip(shape)
-                .background(tint.copy(alpha = 0.14f), shape)
-                .border(1.dp, tint.copy(alpha = 0.24f), shape),
+                .background(tint.copy(alpha = if (palette.isDark) 0.20f else 0.13f), shape)
+                .border(1.dp, tint.copy(alpha = if (palette.isDark) 0.34f else 0.24f), shape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -986,6 +1082,7 @@ fun GlassShimmerBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp)
 ) {
+    val palette = GlassColors
     val transition = rememberInfiniteTransition(label = "shimmer")
     val offset by transition.animateFloat(
         initialValue = -300f,
@@ -998,16 +1095,13 @@ fun GlassShimmerBox(
     )
     Box(
         modifier = modifier
-            .glassSurface(
-                shape = shape,
-                topColor = Color(0xCCFFFFFF),
-                bottomColor = Color(0xB8ECEFF6)
-            )
+            .clip(shape)
+            .background(palette.shimmerBase, shape)
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color.White.copy(alpha = 0.65f),
+                        palette.shimmerHighlight.copy(alpha = 0.7f),
                         Color.Transparent
                     ),
                     start = Offset(offset, 0f),

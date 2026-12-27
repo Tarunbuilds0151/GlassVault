@@ -3,6 +3,7 @@ package com.glassvault.app.ui
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.glassvault.app.data.StorageRepository
@@ -13,15 +14,18 @@ import com.glassvault.app.model.FolderSummary
 import com.glassvault.app.model.JunkScanResult
 import com.glassvault.app.model.SortOrder
 import com.glassvault.app.model.StorageStats
+import com.glassvault.app.model.ThemeMode
 import com.glassvault.app.model.VaultFile
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.hasStoragePermission
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class VaultUiState(
     val hasPermission: Boolean = false,
     val storageStats: StorageStats = StorageStats(),
@@ -48,6 +52,9 @@ data class VaultUiState(
 class StorageViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = application.getSharedPreferences("glassvault_prefs", Context.MODE_PRIVATE)
+    private var directoryJob: Job? = null
+    private var scanJob: Job? = null
+
     private val _uiState = MutableStateFlow(
         VaultUiState(
             hasPermission = hasStoragePermission(application),
@@ -56,7 +63,10 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                 enhancedGlassBlur = prefs.getBoolean(
                     "enhanced_blur",
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                )
+                ),
+                themeMode = runCatching {
+                    ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
+                }.getOrDefault(ThemeMode.SYSTEM)
             )
         )
     )
@@ -81,7 +91,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshAll(pullToRefresh: Boolean = false) {
         if (!hasStoragePermission(getApplication())) return
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isScanning = !pullToRefresh && it.allIndexedFiles.isEmpty(),
@@ -153,7 +164,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
 
     private fun reloadCurrentDirectory() {
         if (!hasStoragePermission(getApplication())) return
-        viewModelScope.launch {
+        directoryJob?.cancel()
+        directoryJob = viewModelScope.launch {
             val state = _uiState.value
             val entries = StorageRepository.listDirectory(
                 path = state.currentDirectory,
@@ -257,6 +269,16 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     fun setEnhancedGlassBlur(enabled: Boolean) {
         prefs.edit().putBoolean("enhanced_blur", enabled).apply()
         _uiState.update { it.copy(settings = it.settings.copy(enhancedGlassBlur = enabled)) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString("theme_mode", mode.name).apply()
+        _uiState.update { it.copy(settings = it.settings.copy(themeMode = mode)) }
+    }
+
+    fun toggleTheme(isCurrentlyDark: Boolean) {
+        val next = if (isCurrentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+        setThemeMode(next)
     }
 
     fun showMessage(message: String) {

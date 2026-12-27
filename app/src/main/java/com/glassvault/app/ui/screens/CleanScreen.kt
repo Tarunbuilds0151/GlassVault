@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,10 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -36,7 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,17 +83,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.glassvault.app.model.CategorySummary
 import com.glassvault.app.model.FileCategory
 import com.glassvault.app.model.StorageStats
 import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.GlassCircleButton
+import com.glassvault.app.ui.theme.GlassColors
 import com.glassvault.app.ui.theme.GlassShimmerBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
-import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.liquidDropletPress
 import com.glassvault.app.ui.theme.rubberBandOffset
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
@@ -127,8 +128,10 @@ fun CleanScreen(
     onFileClick: (VaultFile, List<VaultFile>) -> Unit,
     onFileMenuClick: (VaultFile) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     var freedLabel by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.snackbarMessage) {
@@ -146,7 +149,6 @@ fun CleanScreen(
         else -> CleanPillState.Idle
     }
 
-    // Hero Morph state: 0f = 3D Glass Storage Bin, 1f = Vibrant Ring Chart
     val morphAnim = remember { Animatable(0f) }
     val fillAnim = remember { Animatable(0f) }
 
@@ -161,56 +163,18 @@ fun CleanScreen(
 
     val byCat = remember(state.categories) { state.categories.associateBy { it.category } }
 
-    // Top-to-bottom liquid order inside the 3D glass bin
     val binLayers = remember(byCat) {
         listOf(
-            StorageLayerSpec(
-                category = FileCategory.PHOTOS,
-                label = "Photos",
-                color = VaultColors.CatPhotos,
-                icon = Icons.Rounded.PhotoLibrary,
-                bytes = byCat[FileCategory.PHOTOS]?.totalBytes ?: 0L
-            ),
-            StorageLayerSpec(
-                category = FileCategory.AUDIO,
-                label = "Audio / Other",
-                color = VaultColors.CatAudio,
-                icon = Icons.Rounded.MusicNote,
-                bytes = byCat[FileCategory.AUDIO]?.totalBytes ?: 0L
-            ),
-            StorageLayerSpec(
-                category = FileCategory.VIDEOS,
-                label = "Videos",
-                color = VaultColors.CatVideos,
-                icon = Icons.Rounded.Movie,
-                bytes = byCat[FileCategory.VIDEOS]?.totalBytes ?: 0L
-            ),
-            StorageLayerSpec(
-                category = FileCategory.DOCUMENTS,
-                label = "Documents",
-                color = VaultColors.CatDocuments,
-                icon = Icons.Rounded.Description,
-                bytes = byCat[FileCategory.DOCUMENTS]?.totalBytes ?: 0L
-            ),
-            StorageLayerSpec(
-                category = FileCategory.APKS_OTHER,
-                label = "Cache",
-                color = VaultColors.CatCache,
-                icon = Icons.Rounded.Cached,
-                bytes = byCat[FileCategory.APKS_OTHER]?.totalBytes ?: 0L
-            )
+            StorageLayerSpec(FileCategory.PHOTOS, "Photos", VaultColors.CatPhotos, Icons.Rounded.PhotoLibrary, byCat[FileCategory.PHOTOS]?.totalBytes ?: 0L),
+            StorageLayerSpec(FileCategory.AUDIO, "Audio / Other", VaultColors.CatAudio, Icons.Rounded.MusicNote, byCat[FileCategory.AUDIO]?.totalBytes ?: 0L),
+            StorageLayerSpec(FileCategory.VIDEOS, "Videos", VaultColors.CatVideos, Icons.Rounded.Movie, byCat[FileCategory.VIDEOS]?.totalBytes ?: 0L),
+            StorageLayerSpec(FileCategory.DOCUMENTS, "Documents", VaultColors.CatDocuments, Icons.Rounded.Description, byCat[FileCategory.DOCUMENTS]?.totalBytes ?: 0L),
+            StorageLayerSpec(FileCategory.APKS_OTHER, "Cache", VaultColors.CatCache, Icons.Rounded.Cached, byCat[FileCategory.APKS_OTHER]?.totalBytes ?: 0L)
         )
     }
 
-    // Breakdown list order: Photos, Videos, Documents, Audio / Other, Cache
     val cardRows = remember(binLayers) {
-        listOf(
-            binLayers[0], // Photos
-            binLayers[2], // Videos
-            binLayers[3], // Documents
-            binLayers[1], // Audio / Other
-            binLayers[4]  // Cache
-        )
+        listOf(binLayers[0], binLayers[2], binLayers[3], binLayers[1], binLayers[4])
     }
 
     Box(
@@ -224,12 +188,12 @@ fun CleanScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 12.dp,
-                bottom = 176.dp
+                bottom = 172.dp + navBottom
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Header: Bold "Storage" + muted "XX.X GB of YYY GB used"
-            item(key = "storage_header") {
+            // 1. Header
+            item(key = "storage_header", contentType = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -248,7 +212,7 @@ fun CleanScreen(
                         Column {
                             Text(
                                 text = "Storage",
-                                color = VaultColors.TextPrimary,
+                                color = palette.textPrimary,
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.6).sp
@@ -260,7 +224,7 @@ fun CleanScreen(
                                 } else {
                                     "Scanning device storage..."
                                 },
-                                color = VaultColors.TextMuted,
+                                color = palette.textMuted,
                                 fontSize = 13.sp
                             )
                         }
@@ -275,8 +239,8 @@ fun CleanScreen(
                 }
             }
 
-            // 2. Interactive Hero: 3D Glass Storage Bin <-> Ring Chart Morph + Segmented Pill
-            item(key = "hero_bin_chart") {
+            // 2. Interactive 3D Glass Storage Bin <-> Ring Chart Morph
+            item(key = "hero_bin_chart", contentType = "hero") {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -304,10 +268,7 @@ fun CleanScreen(
                                 if (reducedMotion) {
                                     morphAnim.snapTo(target)
                                 } else {
-                                    morphAnim.animateTo(
-                                        targetValue = target,
-                                        animationSpec = MotionTokens.SpringFluid
-                                    )
+                                    morphAnim.animateTo(target, MotionTokens.SpringFluid)
                                 }
                             }
                         }
@@ -321,15 +282,15 @@ fun CleanScreen(
                             scope.launch {
                                 val target = if (toChart) 1f else 0f
                                 if (reducedMotion) morphAnim.snapTo(target)
-                                else morphAnim.animateTo(target, MotionTokens.SpringSnappy)
+                                else morphAnim.animateTo(target, MotionTokens.dropletSpec())
                             }
                         }
                     )
                 }
             }
 
-            // 3. Single Crisp White Category Breakdown Card (24.dp radius, 0.5.dp #EFEFF4 dividers)
-            item(key = "category_card") {
+            // 3. Grouped Category Breakdown Card
+            item(key = "category_card", contentType = "categories") {
                 if (state.isScanning && state.categories.isEmpty()) {
                     GlassShimmerBox(
                         modifier = Modifier
@@ -338,29 +299,30 @@ fun CleanScreen(
                         shape = RoundedCornerShape(24.dp)
                     )
                 } else {
+                    val cardShape = remember { RoundedCornerShape(24.dp) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .staggeredGlassReveal(index = 1)
                             .shadow(
-                                elevation = 8.dp,
-                                shape = RoundedCornerShape(24.dp),
-                                ambientColor = VaultColors.AmbientShadow,
-                                spotColor = VaultColors.AmbientShadow
+                                elevation = if (palette.isDark) 10.dp else 10.dp,
+                                shape = cardShape,
+                                ambientColor = palette.ambientShadow,
+                                spotColor = palette.ambientShadow
                             )
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(VaultColors.CardWhite)
-                            .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(24.dp))
+                            .clip(cardShape)
+                            .background(palette.cardBg)
+                            .border(1.dp, palette.cardBorder, cardShape)
                     ) {
                         cardRows.forEachIndexed { idx, spec ->
-                            CategoryWhiteRow(
+                            CategoryRowItem(
                                 spec = spec,
                                 onClick = { onCategoryClick(spec.category) }
                             )
                             if (idx < cardRows.lastIndex) {
                                 HorizontalDivider(
                                     thickness = 0.5.dp,
-                                    color = VaultColors.DividerHairline,
+                                    color = palette.divider,
                                     modifier = Modifier.padding(start = 60.dp, end = 16.dp)
                                 )
                             }
@@ -370,15 +332,15 @@ fun CleanScreen(
             }
         }
 
-        // 4. Bottom Matte Obsidian "Clear Cache" CTA Button (52.dp height)
+        // 4. Bottom Clear Cache Primary Action Pill
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 96.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 92.dp)
         ) {
-            ClearCacheObsidianCta(
+            ClearCachePrimaryCta(
                 pillState = pillState,
                 onClick = onScanJunkClick
             )
@@ -395,6 +357,7 @@ private fun StorageBinChartHero(
     onDragProgress: (Float) -> Unit,
     onDragRelease: (Float) -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
     val usedPct = (stats.usedFraction * 100f).roundToInt().coerceIn(0, 100)
@@ -405,6 +368,7 @@ private fun StorageBinChartHero(
     val chartScale = 0.84f + 0.16f * morphProgress.coerceIn(0f, 1f)
 
     var dragAccumulatedProgress by remember { mutableFloatStateOf(morphProgress) }
+    val cupPath = remember { Path() }
 
     val totalLayerBytes = remember(layers) {
         layers.sumOf { it.bytes }.coerceAtLeast(1L)
@@ -413,7 +377,7 @@ private fun StorageBinChartHero(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(234.dp)
+            .height(228.dp)
             .pointerInput(Unit) {
                 val tracker = VelocityTracker()
                 detectVerticalDragGestures(
@@ -424,7 +388,6 @@ private fun StorageBinChartHero(
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
                         tracker.addPosition(change.uptimeMillis, change.position)
-                        // Dragging upward (-dragAmount) transitions Bin (0f) -> Chart (1f)
                         dragAccumulatedProgress -= dragAmount / 240f
                         onDragProgress(dragAccumulatedProgress)
                     },
@@ -436,7 +399,6 @@ private fun StorageBinChartHero(
         val boxWidthPx = with(density) { maxWidth.toPx() }
         val boxHeightPx = with(density) { maxHeight.toPx() }
 
-        // Geometry matching the 3D Glass Bin for exact tick-line + digit alignment
         val cupTopY = boxHeightPx * 0.10f
         val cupHeight = boxHeightPx * 0.80f
         val cupBottomY = cupTopY + cupHeight
@@ -448,8 +410,14 @@ private fun StorageBinChartHero(
         val usableFillHeight = (cupHeight - rimRy * 1.4f) * fillFraction.coerceIn(0.04f, 0.96f)
         val surfaceY = (cupBottomY - usableFillHeight).coerceIn(cupTopY + rimRy, cupBottomY)
 
-        // 1. 3D Glass Bin Layer
         if (binAlpha > 0.01f) {
+            val baseShadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.14f)
+            val interiorTop = if (palette.isDark) Color(0x442B3554) else Color(0xCCFFFFFF)
+            val interiorBottom = if (palette.isDark) Color(0x66151B2E) else Color(0xB8D9E0EE)
+            val rimStroke = if (palette.isDark) Color.White.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.95f)
+            val tickColor = palette.textPrimary.copy(alpha = 0.28f)
+            val dotColor = palette.textPrimary.copy(alpha = 0.50f)
+
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -459,24 +427,19 @@ private fun StorageBinChartHero(
                         scaleY = binScale
                     }
             ) {
-                val cupPath = Path().apply {
-                    moveTo(cupCenterX - topHalfW, cupTopY + rimRy)
-                    lineTo(cupCenterX - botHalfW, cupBottomY - rimRy * 0.8f)
-                    quadraticTo(
-                        cupCenterX, cupBottomY + rimRy * 0.9f,
-                        cupCenterX + botHalfW, cupBottomY - rimRy * 0.8f
-                    )
-                    lineTo(cupCenterX + topHalfW, cupTopY + rimRy)
-                    close()
-                }
+                cupPath.reset()
+                cupPath.moveTo(cupCenterX - topHalfW, cupTopY + rimRy)
+                cupPath.lineTo(cupCenterX - botHalfW, cupBottomY - rimRy * 0.8f)
+                cupPath.quadraticTo(
+                    cupCenterX, cupBottomY + rimRy * 0.9f,
+                    cupCenterX + botHalfW, cupBottomY - rimRy * 0.8f
+                )
+                cupPath.lineTo(cupCenterX + topHalfW, cupTopY + rimRy)
+                cupPath.close()
 
-                // Soft ambient base shadow beneath bin
                 drawOval(
                     brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.10f),
-                            Color.Transparent
-                        ),
+                        colors = listOf(baseShadowColor, Color.Transparent),
                         center = Offset(cupCenterX, cupBottomY + 8.dp.toPx()),
                         radius = botHalfW * 1.25f
                     ),
@@ -484,19 +447,19 @@ private fun StorageBinChartHero(
                     size = Size(botHalfW * 2.3f, 20.dp.toPx())
                 )
 
-                // Subtle frosted interior glass back-fill
                 drawPath(
                     path = cupPath,
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0x99FFFFFF), Color(0x66E4E8F2))
-                    )
+                    brush = Brush.verticalGradient(listOf(interiorTop, interiorBottom))
                 )
 
-                // Stacked glowing translucent liquid layers inside the clipped cup
                 clipPath(cupPath) {
                     val activeLayers = layers.filter { it.bytes > 0L }.ifEmpty { layers }
                     val activeTotal = activeLayers.sumOf { it.bytes }.coerceAtLeast(1L)
                     var curTop = surfaceY
+                    val totalNorm = activeLayers.sumOf {
+                        if (it.bytes > 0L) (it.bytes.toDouble() / activeTotal.toDouble()).coerceAtLeast(0.08)
+                        else (1.0 / activeLayers.size)
+                    }.toFloat()
 
                     activeLayers.forEachIndexed { idx, spec ->
                         val ratio = if (spec.bytes > 0L) {
@@ -504,18 +467,14 @@ private fun StorageBinChartHero(
                         } else {
                             1f / activeLayers.size
                         }
-                        val totalNorm = activeLayers.sumOf {
-                            if (it.bytes > 0L) (it.bytes.toDouble() / activeTotal.toDouble()).coerceAtLeast(0.08)
-                            else (1.0 / activeLayers.size)
-                        }.toFloat()
                         val layerH = usableFillHeight * (ratio / totalNorm)
                         val nextBottom = if (idx == activeLayers.lastIndex) cupBottomY + rimRy else curTop + layerH
 
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    spec.color.copy(alpha = 0.78f),
-                                    spec.color.copy(alpha = 0.94f)
+                                    spec.color.copy(alpha = 0.80f),
+                                    spec.color.copy(alpha = 0.96f)
                                 ),
                                 startY = curTop,
                                 endY = nextBottom
@@ -524,14 +483,13 @@ private fun StorageBinChartHero(
                             size = Size(topHalfW * 2f + 16f, (nextBottom - curTop) + 2f)
                         )
 
-                        // Curved 3D elliptical meniscus on top of each liquid layer
                         val progressFromTop = ((curTop - cupTopY) / cupHeight).coerceIn(0f, 1f)
                         val halfWidthAtY = topHalfW - (topHalfW - botHalfW) * progressFromTop
                         val meniscusRy = rimRy * 0.55f
                         drawOval(
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = if (idx == 0) 0.52f else 0.24f),
+                                    Color.White.copy(alpha = if (idx == 0) 0.55f else 0.24f),
                                     spec.color.copy(alpha = 0.65f)
                                 )
                             ),
@@ -542,12 +500,12 @@ private fun StorageBinChartHero(
                         curTop = nextBottom
                     }
 
-                    // Vertical specular glass highlight strips over liquid
+                    // Specular wall reflections
                     drawRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.36f),
+                                Color.White.copy(alpha = 0.34f),
                                 Color.White.copy(alpha = 0.08f),
                                 Color.Transparent
                             )
@@ -559,7 +517,7 @@ private fun StorageBinChartHero(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.24f),
+                                Color.White.copy(alpha = 0.22f),
                                 Color.Transparent
                             )
                         ),
@@ -568,45 +526,40 @@ private fun StorageBinChartHero(
                     )
                 }
 
-                // Crisp outer frosted glass cup outline & top elliptical rim
                 drawPath(
                     path = cupPath,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = rimStroke,
                     style = Stroke(width = 1.6.dp.toPx())
                 )
                 drawOval(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xCCFFFFFF), Color(0x66E4E8F0))
-                    ),
+                    brush = Brush.verticalGradient(listOf(interiorTop, Color(0x44DCE2EE))),
                     topLeft = Offset(cupCenterX - topHalfW, cupTopY),
                     size = Size(topHalfW * 2f, rimRy * 2f)
                 )
                 drawOval(
-                    color = Color.White,
+                    color = rimStroke,
                     topLeft = Offset(cupCenterX - topHalfW, cupTopY),
                     size = Size(topHalfW * 2f, rimRy * 2f),
                     style = Stroke(width = 1.6.dp.toPx())
                 )
 
-                // Horizontal tick line from right bin wall at exact fill height
                 val fillRatioY = ((surfaceY - cupTopY) / cupHeight).coerceIn(0f, 1f)
                 val wallRightX = cupCenterX + (topHalfW - (topHalfW - botHalfW) * fillRatioY)
                 val tickEndX = wallRightX + 26.dp.toPx()
                 drawLine(
-                    color = VaultColors.TextPrimary.copy(alpha = 0.25f),
+                    color = tickColor,
                     start = Offset(wallRightX + 4.dp.toPx(), surfaceY),
                     end = Offset(tickEndX, surfaceY),
                     strokeWidth = 1.4.dp.toPx(),
                     cap = StrokeCap.Round
                 )
                 drawCircle(
-                    color = VaultColors.TextPrimary.copy(alpha = 0.45f),
+                    color = dotColor,
                     radius = 2.8.dp.toPx(),
                     center = Offset(wallRightX + 3.dp.toPx(), surfaceY)
                 )
             }
 
-            // Right-side "XX% used" callout aligned to exact tick height
             val fillRatioY = ((surfaceY - cupTopY) / cupHeight).coerceIn(0f, 1f)
             val wallRightX = cupCenterX + (topHalfW - (topHalfW - botHalfW) * fillRatioY)
             val labelStartX = with(density) { (wallRightX + 34.dp.toPx()).roundToInt() }
@@ -628,16 +581,8 @@ private fun StorageBinChartHero(
                         if (reducedMotion) {
                             fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
                         } else {
-                            (slideInVertically(
-                                initialOffsetY = { it / 2 },
-                                animationSpec = MotionTokens.snappySpec()
-                            ) + fadeIn(tween(180)))
-                                .togetherWith(
-                                    slideOutVertically(
-                                        targetOffsetY = { -it / 2 },
-                                        animationSpec = tween(140)
-                                    ) + fadeOut(tween(140))
-                                )
+                            (slideInVertically(initialOffsetY = { it / 2 }, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(180)))
+                                .togetherWith(slideOutVertically(targetOffsetY = { -it / 2 }, animationSpec = tween(140)) + fadeOut(tween(140)))
                                 .using(SizeTransform(clip = false))
                         }
                     },
@@ -645,7 +590,7 @@ private fun StorageBinChartHero(
                 ) { pct ->
                     Text(
                         text = "$pct%",
-                        color = VaultColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.8).sp
@@ -653,15 +598,15 @@ private fun StorageBinChartHero(
                 }
                 Text(
                     text = "used",
-                    color = VaultColors.TextMuted,
+                    color = palette.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
         }
 
-        // 2. Vibrant Color-Coded Ring Chart Layer (morphed smoothly via drag or segmented toggle)
         if (chartAlpha > 0.01f) {
+            val trackColor = palette.progressTrack
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -672,15 +617,14 @@ private fun StorageBinChartHero(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.size(188.dp)) {
+                Canvas(modifier = Modifier.size(184.dp)) {
                     val stroke = 22.dp.toPx()
                     val inset = stroke / 2f + 4.dp.toPx()
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     val topLeft = Offset(inset, inset)
 
-                    // Light neutral ring track for available space
                     drawArc(
-                        color = Color(0xFFE7E9F0),
+                        color = trackColor,
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -693,15 +637,14 @@ private fun StorageBinChartHero(
                     val activeLayers = layers.filter { it.bytes > 0L }.ifEmpty { layers }
                     val gapDegrees = if (activeLayers.size > 1) 4f else 0f
                     val usableSweep = (totalSweep - gapDegrees * activeLayers.size).coerceAtLeast(10f)
+                    val normSum = activeLayers.sumOf {
+                        (it.bytes.toDouble() / totalLayerBytes.toDouble()).coerceAtLeast(0.04)
+                    }.toFloat()
                     var curAngle = -90f
 
                     activeLayers.forEach { spec ->
                         val ratio = (spec.bytes.toFloat() / totalLayerBytes.toFloat()).coerceAtLeast(0.04f)
-                        val normSum = activeLayers.sumOf {
-                            (it.bytes.toDouble() / totalLayerBytes.toDouble()).coerceAtLeast(0.04)
-                        }.toFloat()
                         val segSweep = usableSweep * (ratio / normSum)
-
                         drawArc(
                             color = spec.color,
                             startAngle = curAngle,
@@ -718,14 +661,14 @@ private fun StorageBinChartHero(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "$usedPct%",
-                        color = VaultColors.TextPrimary,
+                        color = palette.textPrimary,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.8).sp
                     )
                     Text(
                         text = "used",
-                        color = VaultColors.TextMuted,
+                        color = palette.textMuted,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -740,13 +683,15 @@ private fun BinChartSegmentedToggle(
     morphProgress: Float,
     onSelectChart: (Boolean) -> Unit
 ) {
+    val palette = GlassColors
     val thumbProgress = morphProgress.coerceIn(0f, 1f)
     BoxWithConstraints(
         modifier = Modifier
             .width(176.dp)
             .height(38.dp)
             .clip(CircleShape)
-            .background(VaultColors.SegmentedTrack, CircleShape)
+            .background(palette.segmentedTrack, CircleShape)
+            .border(1.dp, palette.cardBorder, CircleShape)
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / 2f
@@ -760,11 +705,16 @@ private fun BinChartSegmentedToggle(
                 .shadow(
                     elevation = 4.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.08f),
-                    spotColor = Color.Black.copy(alpha = 0.08f)
+                    ambientColor = palette.ambientShadow,
+                    spotColor = palette.ambientShadow
                 )
                 .clip(CircleShape)
-                .background(VaultColors.CardWhite, CircleShape)
+                .background(if (palette.isDark) Color(0xFF283047) else Color.White, CircleShape)
+                .border(
+                    1.dp,
+                    if (palette.isDark) Color(0x33FFFFFF) else Color.White,
+                    CircleShape
+                )
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -782,7 +732,7 @@ private fun BinChartSegmentedToggle(
             ) {
                 Text(
                     text = "Bin",
-                    color = if (!isChart) VaultColors.TextPrimary else VaultColors.TextMuted,
+                    color = if (!isChart) palette.textPrimary else palette.textMuted,
                     fontSize = 13.sp,
                     fontWeight = if (!isChart) FontWeight.SemiBold else FontWeight.Medium
                 )
@@ -800,7 +750,7 @@ private fun BinChartSegmentedToggle(
             ) {
                 Text(
                     text = "Chart",
-                    color = if (isChart) VaultColors.TextPrimary else VaultColors.TextMuted,
+                    color = if (isChart) palette.textPrimary else palette.textMuted,
                     fontSize = 13.sp,
                     fontWeight = if (isChart) FontWeight.SemiBold else FontWeight.Medium
                 )
@@ -810,14 +760,15 @@ private fun BinChartSegmentedToggle(
 }
 
 @Composable
-private fun CategoryWhiteRow(
+private fun CategoryRowItem(
     spec: StorageLayerSpec,
     onClick: () -> Unit
 ) {
+    val palette = GlassColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(16.dp))
+            .liquidDropletPress(haptic = true, shape = RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -839,14 +790,14 @@ private fun CategoryWhiteRow(
         Spacer(Modifier.width(12.dp))
         Text(
             text = spec.label,
-            color = VaultColors.TextPrimary,
+            color = palette.textPrimary,
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = formatBytes(spec.bytes),
-            color = VaultColors.TextMuted,
+            color = palette.textMuted,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
@@ -854,40 +805,37 @@ private fun CategoryWhiteRow(
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = VaultColors.IconSilver,
+            tint = palette.iconMuted,
             modifier = Modifier.size(18.dp)
         )
     }
 }
 
 @Composable
-private fun ClearCacheObsidianCta(
+private fun ClearCachePrimaryCta(
     pillState: CleanPillState,
     onClick: () -> Unit
 ) {
+    val palette = GlassColors
     val reducedMotion = LocalReducedMotion.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
             .shadow(
-                elevation = 14.dp,
+                elevation = if (palette.isDark) 12.dp else 14.dp,
                 shape = CircleShape,
-                ambientColor = Color.Black.copy(alpha = 0.16f),
-                spotColor = Color.Black.copy(alpha = 0.22f)
+                ambientColor = palette.dockShadow,
+                spotColor = palette.dockShadow
             )
-            .liquidGlassPress(scaleDown = 0.96f, haptic = true, shape = CircleShape)
+            .liquidDropletPress(haptic = true, shape = CircleShape)
             .clip(CircleShape)
             .background(
-                Brush.verticalGradient(
-                    listOf(
-                        VaultColors.ObsidianCtaTop,
-                        VaultColors.ObsidianCtaBottom
-                    )
-                )
+                Brush.verticalGradient(listOf(palette.ctaBgTop, palette.ctaBgBottom))
             )
+            .border(1.dp, palette.ctaBorder, CircleShape)
             .clickable(enabled = pillState !is CleanPillState.Scanning, onClick = onClick)
-            .animateContentSize(animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec()),
+            .animateContentSize(animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec()),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
@@ -897,16 +845,8 @@ private fun ClearCacheObsidianCta(
                 if (reducedMotion) {
                     fadeIn(tween(140)).togetherWith(fadeOut(tween(120)))
                 } else {
-                    (slideInVertically(
-                        initialOffsetY = { it / 3 },
-                        animationSpec = MotionTokens.snappySpec()
-                    ) + fadeIn(tween(180)))
-                        .togetherWith(
-                            slideOutVertically(
-                                targetOffsetY = { -it / 3 },
-                                animationSpec = tween(140)
-                            ) + fadeOut(tween(140))
-                        )
+                    (slideInVertically(initialOffsetY = { it / 3 }, animationSpec = MotionTokens.dropletSpec()) + fadeIn(tween(180)))
+                        .togetherWith(slideOutVertically(targetOffsetY = { -it / 3 }, animationSpec = tween(140)) + fadeOut(tween(140)))
                 }
             },
             label = "clearCacheMorph"
@@ -915,7 +855,7 @@ private fun ClearCacheObsidianCta(
                 is CleanPillState.Idle -> {
                     Text(
                         text = "Clear Cache",
-                        color = Color.White,
+                        color = palette.ctaText,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -923,14 +863,14 @@ private fun ClearCacheObsidianCta(
                 is CleanPillState.Scanning -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
-                            color = Color.White,
+                            color = palette.ctaText,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = "Scanning...",
-                            color = Color.White,
+                            color = palette.ctaText,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -947,7 +887,7 @@ private fun ClearCacheObsidianCta(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Freed ${current.amountLabel} ✓",
-                            color = Color.White,
+                            color = palette.ctaText,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
