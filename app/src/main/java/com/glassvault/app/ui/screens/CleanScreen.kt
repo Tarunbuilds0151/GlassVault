@@ -1,7 +1,23 @@
 package com.glassvault.app.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,12 +32,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +47,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FilterList
@@ -39,12 +57,14 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,8 +80,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glassvault.app.model.CategorySummary
@@ -73,14 +96,25 @@ import com.glassvault.app.ui.theme.GlassCircleButton
 import com.glassvault.app.ui.theme.GlassSearchBar
 import com.glassvault.app.ui.theme.GlassShimmerBox
 import com.glassvault.app.ui.theme.GlassSurfaceBox
+import com.glassvault.app.ui.theme.LocalReducedMotion
+import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.StackedGlassHeroCard
 import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
+import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatCount
 import com.glassvault.app.util.formatWholeGb
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
+
+private sealed interface CleanPillState {
+    data object Idle : CleanPillState
+    data object Scanning : CleanPillState
+    data class Freed(val amountLabel: String) : CleanPillState
+}
 
 @Composable
 fun CleanScreen(
@@ -96,6 +130,30 @@ fun CleanScreen(
     onFileMenuClick: (VaultFile) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var bannerPressed by remember { mutableStateOf(false) }
+    val reducedMotion = LocalReducedMotion.current
+
+    var freedLabel by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.snackbarMessage) {
+        val msg = state.snackbarMessage ?: return@LaunchedEffect
+        if (msg.startsWith("Cleaned ") && msg.contains(" freed)")) {
+            freedLabel = msg.substringAfter("(").substringBefore(" freed)")
+            delay(2400L)
+            freedLabel = null
+        }
+    }
+
+    val pillState: CleanPillState = when {
+        state.isScanningJunk -> CleanPillState.Scanning
+        freedLabel != null -> CleanPillState.Freed(freedLabel!!)
+        else -> CleanPillState.Idle
+    }
+
+    val chevronNudge by animateDpAsState(
+        targetValue = if (bannerPressed && !reducedMotion) 4.dp else 0.dp,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec(),
+        label = "bannerChevronNudge"
+    )
 
     val filteredFiles = remember(state.searchQuery, state.allIndexedFiles, state.sortOrder) {
         val q = state.searchQuery.trim().lowercase()
@@ -126,7 +184,7 @@ fun CleanScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. Top Bar
-            item {
+            item(key = "clean_topbar") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -215,7 +273,7 @@ fun CleanScreen(
 
             if (state.searchQuery.isNotBlank()) {
                 if (filteredFiles.isEmpty()) {
-                    item {
+                    item(key = "clean_search_empty") {
                         GlassSurfaceBox(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp)
@@ -229,26 +287,40 @@ fun CleanScreen(
                         }
                     }
                 } else {
-                    items(filteredFiles, key = { it.path }) { file ->
+                    itemsIndexed(filteredFiles, key = { _, file -> file.path }) { idx, file ->
                         RecentFileGlassRow(
                             file = file,
                             onClick = { onFileClick(file, filteredFiles) },
-                            onMoreClick = { onFileMenuClick(file) }
+                            onMoreClick = { onFileMenuClick(file) },
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(220),
+                                    fadeOutSpec = tween(160),
+                                    placementSpec = MotionTokens.fluidSpec()
+                                )
+                                .staggeredGlassReveal(index = idx, key = file.path)
                         )
                     }
                 }
             } else {
                 // 2. Hero "Manage Storage" Card with Radial Gauge
-                item {
+                item(key = "manage_hero") {
                     ManageStorageHeroCard(stats = state.storageStats)
                 }
 
                 // 3. Storage Optimization Banner (72.dp height)
-                item {
+                item(key = "opt_banner") {
                     GlassSurfaceBox(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(72.dp)
+                            .staggeredGlassReveal(index = 1)
+                            .liquidGlassPress(
+                                scaleDown = 0.97f,
+                                haptic = true,
+                                shape = RoundedCornerShape(20.dp),
+                                onPressChange = { bannerPressed = it }
+                            )
                             .clickable(onClick = onScanJunkClick),
                         shape = RoundedCornerShape(20.dp),
                         topColor = Color(0xCC1B223B),
@@ -290,6 +362,7 @@ fun CleanScreen(
                             Spacer(Modifier.width(10.dp))
                             Box(
                                 modifier = Modifier
+                                    .offset { IntOffset(chevronNudge.roundToPx(), 0) }
                                     .size(34.dp)
                                     .glassSurface(shape = CircleShape),
                                 contentAlignment = Alignment.Center
@@ -317,9 +390,10 @@ fun CleanScreen(
                     }
                 } else {
                     val totalMeasured = state.categories.sumOf { it.totalBytes }.coerceAtLeast(1L)
-                    items(state.categories, key = { it.category.name }) { summary ->
+                    itemsIndexed(state.categories, key = { _, s -> s.category.name }) { idx, summary ->
                         CategoryBreakdownCard(
                             summary = summary,
+                            index = idx,
                             fraction = (summary.totalBytes.toFloat() / totalMeasured.toFloat()).coerceIn(0.03f, 1f),
                             onClick = { onCategoryClick(summary.category) }
                         )
@@ -335,18 +409,48 @@ fun CleanScreen(
                 .navigationBarsPadding()
                 .padding(bottom = 100.dp)
         ) {
-            CleanJunkFloatingCta(onClick = onScanJunkClick)
+            CleanJunkFloatingCta(
+                pillState = pillState,
+                onClick = onScanJunkClick
+            )
         }
     }
 }
 
 @Composable
 private fun ManageStorageHeroCard(stats: StorageStats) {
-    val animatedRatio by animateFloatAsState(
-        targetValue = stats.usedFraction.coerceIn(0.02f, 0.99f),
-        animationSpec = tween(durationMillis = 850),
-        label = "radialGauge"
-    )
+    val reducedMotion = LocalReducedMotion.current
+    val gaugeAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(stats.usedFraction, reducedMotion) {
+        val target = stats.usedFraction.coerceIn(0.02f, 0.99f)
+        if (reducedMotion) {
+            gaugeAnim.snapTo(target)
+        } else {
+            gaugeAnim.animateTo(
+                targetValue = target,
+                animationSpec = MotionTokens.SpringFluid
+            )
+        }
+    }
+
+    val orbBreathing = if (reducedMotion) {
+        0.34f
+    } else {
+        val inf = rememberInfiniteTransition(label = "orbBreathing")
+        val pulse by inf.animateFloat(
+            initialValue = 0.24f,
+            targetValue = 0.50f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "orbRimPulse"
+        )
+        pulse
+    }
+
+    val availableText = formatWholeGb(stats.availableBytes)
 
     StackedGlassHeroCard(cornerRadius = 28.dp) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -398,7 +502,7 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
 
                 Spacer(Modifier.height(16.dp))
 
-                // 170.dp Radial Storage Gauge
+                // 170.dp Radial Storage Gauge driven together with 3D glossy knob via Animatable
                 Box(
                     modifier = Modifier.size(170.dp),
                     contentAlignment = Alignment.Center
@@ -421,7 +525,7 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                         )
 
                         // Glowing pearlescent white/silver sweep arc
-                        val sweep = 360f * animatedRatio
+                        val sweep = 360f * gaugeAnim.value
                         drawArc(
                             brush = Brush.sweepGradient(
                                 colors = listOf(
@@ -439,7 +543,7 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                         )
 
-                        // 3D glossy circular glass knob (26.dp diameter) at exact arc endpoint
+                        // 3D glossy circular glass knob (26.dp diameter) gliding along arc perimeter
                         val endAngleRad = Math.toRadians((-90f + sweep).toDouble())
                         val radius = arcSize.width / 2f
                         val center = Offset(size.width / 2f, size.height / 2f)
@@ -449,13 +553,11 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                         )
                         val knobRadius = 13.dp.toPx()
 
-                        // Soft drop shadow behind knob
                         drawCircle(
                             color = Color.Black.copy(alpha = 0.45f),
                             radius = knobRadius + 3.dp.toPx(),
                             center = knobCenter.copy(y = knobCenter.y + 2.dp.toPx())
                         )
-                        // Pearlescent glossy body
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
@@ -472,7 +574,6 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                             radius = knobRadius,
                             center = knobCenter
                         )
-                        // Bright specular rim on knob
                         drawCircle(
                             color = Color.White.copy(alpha = 0.85f),
                             radius = knobRadius,
@@ -481,7 +582,7 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                         )
                     }
 
-                    // Center 116.dp radial sapphire glowing glass orb
+                    // Center 116.dp radial sapphire glowing glass orb with subtle breathing highlight
                     Box(
                         modifier = Modifier
                             .size(116.dp)
@@ -496,10 +597,10 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                                 )
                             )
                             .border(
-                                width = 1.dp,
+                                width = 1.2.dp,
                                 brush = Brush.verticalGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.34f),
+                                        Color.White.copy(alpha = orbBreathing),
                                         Color.White.copy(alpha = 0.05f)
                                     )
                                 ),
@@ -515,12 +616,35 @@ private fun ManageStorageHeroCard(stats: StorageStats) {
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = formatWholeGb(stats.availableBytes),
-                                color = VaultColors.TextPrimary,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            AnimatedContent(
+                                targetState = availableText,
+                                contentKey = { it },
+                                transitionSpec = {
+                                    if (reducedMotion) {
+                                        fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
+                                    } else {
+                                        (slideInVertically(
+                                            initialOffsetY = { it / 2 },
+                                            animationSpec = MotionTokens.snappySpec()
+                                        ) + fadeIn(tween(200)))
+                                            .togetherWith(
+                                                slideOutVertically(
+                                                    targetOffsetY = { -it / 2 },
+                                                    animationSpec = tween(150)
+                                                ) + fadeOut(tween(150))
+                                            )
+                                            .using(SizeTransform(clip = false))
+                                    }
+                                },
+                                label = "availableOdometer"
+                            ) { figure ->
+                                Text(
+                                    text = figure,
+                                    color = VaultColors.TextPrimary,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Text(
                                 text = "Storage Available",
                                 color = VaultColors.TextSubtleBlue,
@@ -587,9 +711,11 @@ private fun StorageFooterStat(
 @Composable
 private fun CategoryBreakdownCard(
     summary: CategorySummary,
+    index: Int,
     fraction: Float,
     onClick: () -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val (icon, tint) = when (summary.category) {
         FileCategory.DOCUMENTS -> Icons.Rounded.Description to VaultColors.AccentBlue
         FileCategory.PHOTOS -> Icons.Rounded.PhotoLibrary to VaultColors.AccentViolet
@@ -597,9 +723,18 @@ private fun CategoryBreakdownCard(
         FileCategory.AUDIO -> Icons.Rounded.MusicNote to VaultColors.AccentCyan
         FileCategory.APKS_OTHER -> Icons.Rounded.Android to VaultColors.AccentEmerald
     }
+
+    var fillReady by remember(summary.category.name) { mutableStateOf(reducedMotion) }
+    LaunchedEffect(summary.category.name, reducedMotion) {
+        if (!reducedMotion && !fillReady) {
+            delay(index.coerceAtMost(5) * 55L)
+            fillReady = true
+        }
+    }
+
     val animatedFill by animateFloatAsState(
-        targetValue = fraction,
-        animationSpec = tween(durationMillis = 600),
+        targetValue = if (fillReady || reducedMotion) fraction else 0f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
         label = "catProgress"
     )
 
@@ -607,6 +742,8 @@ private fun CategoryBreakdownCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(84.dp)
+            .staggeredGlassReveal(index = index + 1, key = summary.category.name)
+            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp)
     ) {
@@ -692,7 +829,27 @@ private fun CategoryBreakdownCard(
 }
 
 @Composable
-private fun CleanJunkFloatingCta(onClick: () -> Unit) {
+private fun CleanJunkFloatingCta(
+    pillState: CleanPillState,
+    onClick: () -> Unit
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val sweepProgress = if (reducedMotion) {
+        -1f
+    } else {
+        val inf = rememberInfiniteTransition(label = "ctaWarmSweep")
+        val p by inf.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.45f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ctaSweepProgress"
+        )
+        p
+    }
+
     Box(
         modifier = Modifier
             .height(56.dp)
@@ -702,6 +859,7 @@ private fun CleanJunkFloatingCta(onClick: () -> Unit) {
                 ambientColor = VaultColors.AmberCtaMid.copy(alpha = 0.65f),
                 spotColor = VaultColors.AmberCtaMid.copy(alpha = 0.75f)
             )
+            .liquidGlassPress(scaleDown = 0.94f, haptic = true, shape = CircleShape)
             .clip(CircleShape)
             .background(
                 Brush.horizontalGradient(
@@ -712,6 +870,23 @@ private fun CleanJunkFloatingCta(onClick: () -> Unit) {
                     )
                 )
             )
+            .drawWithContent {
+                drawContent()
+                if (sweepProgress in -0.3f..1.4f) {
+                    val x = size.width * sweepProgress
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.22f),
+                                Color.Transparent
+                            ),
+                            start = Offset(x - 60f, 0f),
+                            end = Offset(x + 60f, size.height)
+                        )
+                    )
+                }
+            }
             .border(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
@@ -722,39 +897,99 @@ private fun CleanJunkFloatingCta(onClick: () -> Unit) {
                 ),
                 shape = CircleShape
             )
-            .clickable(onClick = onClick)
-            .padding(start = 22.dp, end = 10.dp),
+            .clickable(enabled = pillState !is CleanPillState.Scanning, onClick = onClick)
+            .animateContentSize(animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec())
+            .padding(start = 22.dp, end = if (pillState is CleanPillState.Idle) 10.dp else 22.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteSweep,
-                contentDescription = null,
-                tint = VaultColors.TextPrimary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = "Clean Junk",
-                color = VaultColors.TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.width(16.dp))
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = "Scan and clean",
-                    tint = VaultColors.TextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
+        AnimatedContent(
+            targetState = pillState,
+            contentKey = { it::class },
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(140)).togetherWith(fadeOut(tween(120)))
+                } else {
+                    (slideInVertically(
+                        initialOffsetY = { it / 3 },
+                        animationSpec = MotionTokens.snappySpec()
+                    ) + fadeIn(tween(180)))
+                        .togetherWith(
+                            slideOutVertically(
+                                targetOffsetY = { -it / 3 },
+                                animationSpec = tween(140)
+                            ) + fadeOut(tween(140))
+                        )
+                }
+            },
+            label = "cleanJunkMorph"
+        ) { current ->
+            when (current) {
+                is CleanPillState.Idle -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = null,
+                            tint = VaultColors.TextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Clean Junk",
+                            color = VaultColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f))
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = "Scan and clean",
+                                tint = VaultColors.TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                is CleanPillState.Scanning -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            color = VaultColors.TextPrimary,
+                            strokeWidth = 2.2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Scanning...",
+                            color = VaultColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                is CleanPillState.Freed -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = VaultColors.TextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Freed ${current.amountLabel} ✓",
+                            color = VaultColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
     }

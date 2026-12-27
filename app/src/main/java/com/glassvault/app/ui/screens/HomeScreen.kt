@@ -1,6 +1,12 @@
 package com.glassvault.app.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,13 +21,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,8 +39,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,12 +63,19 @@ import com.glassvault.app.ui.theme.GlassCircleButton
 import com.glassvault.app.ui.theme.GlassSearchBar
 import com.glassvault.app.ui.theme.GlassShimmerBox
 import com.glassvault.app.ui.theme.GlassSurfaceBox
+import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MacOsGlassFolderCard
+import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.StackedGlassHeroCard
 import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
+import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatRelativeDate
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HomeScreen(
@@ -72,6 +89,9 @@ fun HomeScreen(
     onFileClick: (VaultFile, List<VaultFile>) -> Unit,
     onFileMenuClick: (VaultFile) -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val listState = rememberLazyListState()
+
     val searchResults = remember(state.searchQuery, state.allIndexedFiles) {
         val q = state.searchQuery.trim().lowercase()
         if (q.isEmpty()) emptyList()
@@ -79,6 +99,7 @@ fun HomeScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -91,7 +112,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 1. Header
-        item {
+        item(key = "header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,7 +137,7 @@ fun HomeScreen(
         }
 
         // 2. Search Bar
-        item {
+        item(key = "search") {
             GlassSearchBar(
                 query = state.searchQuery,
                 onQueryChange = onSearchChange,
@@ -125,7 +146,7 @@ fun HomeScreen(
         }
 
         if (state.searchQuery.isNotBlank()) {
-            item {
+            item(key = "search_header") {
                 SectionHeaderRow(
                     title = "Search Results (${searchResults.size})",
                     showMore = false,
@@ -133,7 +154,7 @@ fun HomeScreen(
                 )
             }
             if (searchResults.isEmpty()) {
-                item {
+                item(key = "search_empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp)
@@ -147,27 +168,50 @@ fun HomeScreen(
                     }
                 }
             } else {
-                items(searchResults, key = { it.path }) { file ->
+                itemsIndexed(searchResults, key = { _, file -> file.path }) { idx, file ->
                     RecentFileGlassRow(
                         file = file,
                         onClick = { onFileClick(file, searchResults) },
-                        onMoreClick = { onFileMenuClick(file) }
+                        onMoreClick = { onFileMenuClick(file) },
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = tween(220),
+                                fadeOutSpec = tween(160),
+                                placementSpec = MotionTokens.fluidSpec()
+                            )
+                            .staggeredGlassReveal(index = idx, key = file.path)
                     )
                 }
             }
         } else {
-            // 3. Hero "Available Space" Card
-            item {
+            // 3. Hero "Available Space" Card with scroll-linked depth parallax
+            item(key = "hero_space") {
                 AvailableSpaceHeroCard(
                     usedBytes = state.storageStats.usedBytes,
                     totalBytes = state.storageStats.totalBytes,
                     usedFraction = state.storageStats.usedFraction,
-                    onClick = onHeroSpaceClick
+                    onClick = onHeroSpaceClick,
+                    modifier = Modifier.graphicsLayer {
+                        val rawScroll = if (listState.firstVisibleItemIndex == 0) {
+                            listState.firstVisibleItemScrollOffset.toFloat()
+                        } else {
+                            (listState.firstVisibleItemIndex * 180f) + listState.firstVisibleItemScrollOffset
+                        }
+                        val clamped = rawScroll.coerceIn(0f, 440f)
+                        val ratio = clamped / 440f
+                        if (!reducedMotion) {
+                            translationY = clamped * 0.16f
+                            val scale = 1f - 0.04f * ratio
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        alpha = 1f - 0.16f * ratio
+                    }
                 )
             }
 
             // 4. "My Folders" 2-column grid
-            item {
+            item(key = "folders_header") {
                 SectionHeaderRow(
                     title = "My Folders",
                     showMore = true,
@@ -175,7 +219,7 @@ fun HomeScreen(
                 )
             }
 
-            item {
+            item(key = "folders_grid") {
                 if (state.isScanning && state.quickFolders.isEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -196,14 +240,15 @@ fun HomeScreen(
                 } else {
                     val rows = state.quickFolders.chunked(2)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rows.forEach { pair ->
+                        rows.forEachIndexed { rowIdx, pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                pair.forEach { folder ->
+                                pair.forEachIndexed { colIdx, folder ->
                                     MacOsGlassFolderCard(
                                         folder = folder,
+                                        index = rowIdx * 2 + colIdx,
                                         onClick = { onFolderClick(folder.path) },
                                         modifier = Modifier.weight(1f)
                                     )
@@ -218,7 +263,7 @@ fun HomeScreen(
             }
 
             // 5. "Recent Files" Section
-            item {
+            item(key = "recent_header") {
                 Spacer(Modifier.height(2.dp))
                 SectionHeaderRow(
                     title = "Recent Files",
@@ -237,7 +282,7 @@ fun HomeScreen(
                     )
                 }
             } else if (state.recentFiles.isEmpty()) {
-                item {
+                item(key = "recent_empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp)
@@ -251,11 +296,18 @@ fun HomeScreen(
                     }
                 }
             } else {
-                items(state.recentFiles, key = { it.path }) { file ->
+                itemsIndexed(state.recentFiles, key = { _, file -> file.path }) { idx, file ->
                     RecentFileGlassRow(
                         file = file,
                         onClick = { onFileClick(file, state.recentFiles) },
-                        onMoreClick = { onFileMenuClick(file) }
+                        onMoreClick = { onFileMenuClick(file) },
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = tween(220),
+                                fadeOutSpec = tween(160),
+                                placementSpec = MotionTokens.fluidSpec()
+                            )
+                            .staggeredGlassReveal(index = idx, key = file.path)
                     )
                 }
             }
@@ -268,15 +320,39 @@ private fun AvailableSpaceHeroCard(
     usedBytes: Long,
     totalBytes: Long,
     usedFraction: Float,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(usedFraction) {
+        if (usedFraction > 0f) started = true
+    }
+
     val animatedProgress by animateFloatAsState(
-        targetValue = usedFraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 700),
+        targetValue = if (started || reducedMotion) usedFraction.coerceIn(0f, 1f) else 0f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
         label = "heroProgress"
     )
 
+    val driftPhase = if (reducedMotion) {
+        0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "sapphireLightDrift")
+        val phase by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "driftPhase"
+        )
+        phase
+    }
+
     StackedGlassHeroCard(
+        modifier = modifier,
         cornerRadius = 24.dp,
         onClick = onClick
     ) {
@@ -285,7 +361,7 @@ private fun AvailableSpaceHeroCard(
                 .fillMaxWidth()
                 .height(140.dp)
         ) {
-            // Organic liquid-glass cloudy waves + 4x4 top-right dot matrix
+            // Organic liquid-glass cloudy waves + sinusoidal sapphire light drift + 4x4 dot matrix
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -303,10 +379,15 @@ private fun AvailableSpaceHeroCard(
                     )
                 )
 
+                val waveDriftY = sin(driftPhase) * 0.06f
                 // Organic cloudy wave highlight 1
                 val wave1 = Path().apply {
-                    moveTo(0f, h * 0.68f)
-                    cubicTo(w * 0.25f, h * 0.35f, w * 0.55f, h * 0.95f, w * 0.88f, h * 0.25f)
+                    moveTo(0f, h * (0.68f + waveDriftY))
+                    cubicTo(
+                        w * 0.25f, h * (0.35f - waveDriftY),
+                        w * 0.55f, h * (0.95f + waveDriftY),
+                        w * 0.88f, h * (0.25f - waveDriftY)
+                    )
                     lineTo(w, 0f)
                     lineTo(w, h)
                     lineTo(0f, h)
@@ -322,18 +403,22 @@ private fun AvailableSpaceHeroCard(
                     )
                 )
 
-                // Soft glowing ambient orb
+                // Soft drifting ambient orb
+                val orbCenter = Offset(
+                    x = w * (0.76f + 0.06f * cos(driftPhase)),
+                    y = h * (0.28f + 0.08f * sin(driftPhase))
+                )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x4D7EA1FF),
+                            Color(0x5280A3FF),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.78f, h * 0.28f),
+                        center = orbCenter,
                         radius = w * 0.45f
                     ),
                     radius = w * 0.45f,
-                    center = Offset(w * 0.78f, h * 0.28f)
+                    center = orbCenter
                 )
 
                 // Faint 4x4 dot matrix in top-right corner
@@ -459,6 +544,7 @@ private fun SectionHeaderRow(
         if (showMore) {
             Box(
                 modifier = Modifier
+                    .liquidGlassPress(scaleDown = 0.92f, shape = CircleShape)
                     .clip(CircleShape)
                     .glassSurface(shape = CircleShape)
                     .clickable(onClick = onMoreClick)
@@ -487,6 +573,7 @@ fun RecentFileGlassRow(
         modifier = modifier
             .fillMaxWidth()
             .height(78.dp)
+            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp)
     ) {

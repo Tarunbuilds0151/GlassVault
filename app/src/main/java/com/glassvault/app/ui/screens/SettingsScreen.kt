@@ -45,6 +45,8 @@ import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
+import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.staggeredGlassReveal
 
 @Composable
 fun SettingsScreen(
@@ -82,6 +84,8 @@ fun SettingsScreen(
             GlassSurfaceBox(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .staggeredGlassReveal(index = 0)
+                    .liquidGlassPress(scaleDown = 0.97f, shape = RoundedCornerShape(22.dp))
                     .clickable(onClick = onOpenPermissionSettings),
                 shape = RoundedCornerShape(22.dp)
             ) {
@@ -156,7 +160,9 @@ fun SettingsScreen(
         // Toggle Cards
         item {
             GlassSurfaceBox(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggeredGlassReveal(index = 1),
                 shape = RoundedCornerShape(22.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -193,7 +199,9 @@ fun SettingsScreen(
         // Compact App Info Card
         item {
             GlassSurfaceBox(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggeredGlassReveal(index = 2),
                 shape = RoundedCornerShape(22.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {

@@ -104,7 +104,11 @@ fun GlassVaultTheme(
     enhancedBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    CompositionLocalProvider(LocalEnhancedBlur provides enhancedBlur) {
+    val reducedMotion = rememberReducedMotion()
+    CompositionLocalProvider(
+        LocalEnhancedBlur provides enhancedBlur,
+        LocalReducedMotion provides reducedMotion
+    ) {
         MaterialTheme(
             colorScheme = DarkPalette,
             typography = VaultTypography,

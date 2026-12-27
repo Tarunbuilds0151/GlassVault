@@ -1,6 +1,13 @@
 package com.glassvault.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +28,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +64,12 @@ import com.glassvault.app.ui.theme.FileIconTile
 import com.glassvault.app.ui.theme.GlassCircleButton
 import com.glassvault.app.ui.theme.GlassSearchBar
 import com.glassvault.app.ui.theme.GlassSurfaceBox
+import com.glassvault.app.ui.theme.LocalReducedMotion
+import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
 import com.glassvault.app.ui.theme.glassSurface
+import com.glassvault.app.ui.theme.liquidGlassPress
+import com.glassvault.app.ui.theme.staggeredGlassReveal
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.formatCount
 import com.glassvault.app.util.formatRelativeDate
@@ -74,7 +88,9 @@ fun FoldersScreen(
     onFileClick: (VaultFile, List<VaultFile>) -> Unit,
     onFileMenuClick: (VaultFile) -> Unit
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val rootPath = remember { StorageRepository.rootStoragePath() }
+    val breadcrumbState = rememberLazyListState()
 
     BackHandler(
         enabled = state.selectedCategoryFilter != null || state.currentDirectory != rootPath
@@ -119,6 +135,12 @@ fun FoldersScreen(
             }
         }
         list
+    }
+
+    LaunchedEffect(breadcrumbs.size) {
+        if (breadcrumbs.isNotEmpty()) {
+            breadcrumbState.animateScrollToItem(breadcrumbs.lastIndex)
+        }
     }
 
     Column(
@@ -203,6 +225,7 @@ fun FoldersScreen(
             ) {
                 Box(
                     modifier = Modifier
+                        .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                         .clip(CircleShape)
                         .glassSurface(
                             shape = CircleShape,
@@ -232,15 +255,26 @@ fun FoldersScreen(
             }
         } else {
             LazyRow(
+                state = breadcrumbState,
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items(breadcrumbs) { (label, path) ->
+                itemsIndexed(breadcrumbs, key = { _, item -> item.second }) { idx, (label, path) ->
                     val isCurrent = path == state.currentDirectory
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = tween(200),
+                                fadeOutSpec = tween(140),
+                                placementSpec = MotionTokens.snappySpec()
+                            )
+                            .staggeredGlassReveal(index = idx, key = path)
+                    ) {
                         Box(
                             modifier = Modifier
+                                .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                                 .clip(CircleShape)
                                 .glassSurface(
                                     shape = CircleShape,
@@ -289,7 +323,9 @@ fun FoldersScreen(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     GlassSurfaceBox(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .staggeredGlassReveal(index = 0),
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Text(
@@ -300,50 +336,84 @@ fun FoldersScreen(
                         )
                     }
                 }
-            } else if (state.isGridView) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = 2.dp,
-                        bottom = 124.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(displayedFiles, key = { it.path }) { file ->
-                        FileGridGlassCard(
-                            file = file,
-                            onClick = {
-                                if (file.isDirectory) onNavigateToDirectory(file.path)
-                                else onFileClick(file, displayedFiles)
-                            },
-                            onMoreClick = { onFileMenuClick(file) }
-                        )
-                    }
-                }
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = 2.dp,
-                        bottom = 124.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(displayedFiles, key = { it.path }) { file ->
-                        RecentFileGlassRow(
-                            file = file,
-                            onClick = {
-                                if (file.isDirectory) onNavigateToDirectory(file.path)
-                                else onFileClick(file, displayedFiles)
-                            },
-                            onMoreClick = { onFileMenuClick(file) }
-                        )
+                AnimatedContent(
+                    targetState = state.isGridView,
+                    contentKey = { it },
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
+                        } else {
+                            (scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec = MotionTokens.fluidSpec()
+                            ) + fadeIn(tween(220)))
+                                .togetherWith(
+                                    scaleOut(
+                                        targetScale = 0.98f,
+                                        animationSpec = tween(150)
+                                    ) + fadeOut(tween(150))
+                                )
+                        }
+                    },
+                    label = "foldersViewModeMorph"
+                ) { isGrid ->
+                    if (isGrid) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 2.dp,
+                                bottom = 124.dp
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(displayedFiles, key = { it.path }) { file ->
+                                FileGridGlassCard(
+                                    file = file,
+                                    onClick = {
+                                        if (file.isDirectory) onNavigateToDirectory(file.path)
+                                        else onFileClick(file, displayedFiles)
+                                    },
+                                    onMoreClick = { onFileMenuClick(file) },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(220),
+                                        fadeOutSpec = tween(160),
+                                        placementSpec = MotionTokens.fluidSpec()
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 2.dp,
+                                bottom = 124.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(displayedFiles, key = { it.path }) { file ->
+                                RecentFileGlassRow(
+                                    file = file,
+                                    onClick = {
+                                        if (file.isDirectory) onNavigateToDirectory(file.path)
+                                        else onFileClick(file, displayedFiles)
+                                    },
+                                    onMoreClick = { onFileMenuClick(file) },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(220),
+                                        fadeOutSpec = tween(160),
+                                        placementSpec = MotionTokens.fluidSpec()
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -361,6 +431,7 @@ private fun SortRow(
             val selected = order == current
             Box(
                 modifier = Modifier
+                    .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                     .clip(CircleShape)
                     .glassSurface(
                         shape = CircleShape,
@@ -386,12 +457,14 @@ private fun SortRow(
 private fun FileGridGlassCard(
     file: VaultFile,
     onClick: () -> Unit,
-    onMoreClick: () -> Unit
+    onMoreClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     GlassSurfaceBox(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(152.dp)
+            .liquidGlassPress(scaleDown = 0.96f, haptic = true, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(20.dp)
     ) {

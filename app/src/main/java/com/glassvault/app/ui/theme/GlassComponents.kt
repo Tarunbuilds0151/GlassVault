@@ -3,16 +3,21 @@ package com.glassvault.app.ui.theme
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +26,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Close
@@ -44,7 +52,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -58,7 +65,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -295,7 +307,13 @@ fun StackedGlassHeroCard(
                     rimDim = Color.White.copy(alpha = 0.06f)
                 )
                 .then(
-                    if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                    if (onClick != null) {
+                        Modifier
+                            .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = shape)
+                            .clickable(onClick = onClick)
+                    } else {
+                        Modifier
+                    }
                 ),
             content = content
         )
@@ -314,6 +332,7 @@ fun GlassCircleButton(
     GlassSurfaceBox(
         modifier = modifier
             .size(size)
+            .liquidGlassPress(scaleDown = 0.92f, shape = CircleShape)
             .clickable(onClick = onClick),
         shape = CircleShape
     ) {
@@ -336,10 +355,45 @@ fun GlassSearchBar(
     modifier: Modifier = Modifier,
     trailingActions: (@Composable () -> Unit)? = null
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    var isFocused by remember { mutableStateOf(false) }
+
+    val focusScale by animateFloatAsState(
+        targetValue = if (isFocused && !reducedMotion) 1.015f else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringSnappy,
+        label = "searchFocusScale"
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isFocused) 0.50f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "searchFocusGlow"
+    )
+
     GlassSurfaceBox(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .height(50.dp)
+            .graphicsLayer {
+                scaleX = focusScale
+                scaleY = focusScale
+            }
+            .then(
+                if (glowAlpha > 0.01f) {
+                    Modifier.border(
+                        width = 1.25.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                VaultColors.AccentBlue.copy(alpha = glowAlpha),
+                                Color.White.copy(alpha = glowAlpha * 0.8f),
+                                VaultColors.AccentCyan.copy(alpha = glowAlpha * 0.7f)
+                            )
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         shape = RoundedCornerShape(16.dp)
     ) {
         Row(
@@ -370,10 +424,20 @@ fun GlassSearchBar(
                     cursorBrush = Brush.verticalGradient(
                         listOf(VaultColors.TextPrimary, VaultColors.AccentBlue)
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
                 )
             }
-            if (query.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = if (reducedMotion) fadeIn(tween(120)) else {
+                    scaleIn(initialScale = 0.65f, animationSpec = MotionTokens.snappySpec()) + fadeIn(tween(150))
+                },
+                exit = if (reducedMotion) fadeOut(tween(100)) else {
+                    scaleOut(targetScale = 0.65f, animationSpec = tween(130)) + fadeOut(tween(130))
+                }
+            ) {
                 IconButton(
                     onClick = { onQueryChange("") },
                     modifier = Modifier.size(30.dp)
@@ -393,7 +457,7 @@ fun GlassSearchBar(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Search",
-                    tint = VaultColors.TextMuted,
+                    tint = if (isFocused) VaultColors.TextIce else VaultColors.TextMuted,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -406,8 +470,11 @@ fun FloatingLiquidDock(
     currentTab: NavTab,
     onSelectTab: (NavTab) -> Unit,
     onAddClick: () -> Unit,
+    isCompacted: Boolean = false,
+    isCreateFolderOpen: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val tabs = remember {
         listOf(
             NavTab.HOME to Icons.Rounded.Home,
@@ -417,15 +484,38 @@ fun FloatingLiquidDock(
         )
     }
 
+    val dockScale by animateFloatAsState(
+        targetValue = if (isCompacted && !reducedMotion) 0.94f else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
+        label = "dockScrollScale"
+    )
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (isCompacted) 0.80f else 1f,
+        animationSpec = tween(durationMillis = 220),
+        label = "dockScrollAlpha"
+    )
+    val addRotation by animateFloatAsState(
+        targetValue = if (isCreateFolderOpen && !reducedMotion) 45f else 0f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.SpringBouncy,
+        label = "addFabRotation"
+    )
+
+    val selectedIndex = tabs.indexOfFirst { it.first == currentTab }.coerceAtLeast(0)
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
-            .height(68.dp),
+            .height(68.dp)
+            .graphicsLayer {
+                scaleX = dockScale
+                scaleY = dockScale
+                alpha = dockAlpha
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Main Pill
+        // Left Main Pill with Sliding Liquid Loupe Indicator
         GlassSurfaceBox(
             modifier = Modifier
                 .weight(1f)
@@ -442,77 +532,109 @@ fun FloatingLiquidDock(
             rimBright = Color.White.copy(alpha = 0.25f),
             rimDim = Color.White.copy(alpha = 0.05f)
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                tabs.forEach { (tab, icon) ->
-                    val selected = currentTab == tab
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) VaultColors.TextPrimary else VaultColors.TextMuted,
-                        animationSpec = tween(200),
-                        label = "dockTint"
-                    )
-                    val scale by animateFloatAsState(
-                        targetValue = if (selected) 1f else 0.94f,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "dockScale"
-                    )
+                val tabWidth = maxWidth / tabs.size
+                val targetOffset = tabWidth * selectedIndex
+                val indicatorOffset by animateDpAsState(
+                    targetValue = targetOffset,
+                    animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec(),
+                    label = "liquidLoupeOffset"
+                )
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .clip(CircleShape)
-                            .then(
-                                if (selected) {
-                                    Modifier
-                                        .background(Color.White.copy(alpha = 0.14f), CircleShape)
-                                        .border(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.30f),
-                                                    Color.White.copy(alpha = 0.04f)
-                                                )
-                                            ),
-                                            shape = CircleShape
-                                        )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelectTab(tab) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                val travelFraction = if (tabWidth.value > 0f && !reducedMotion) {
+                    (abs(indicatorOffset.value - targetOffset.value) / tabWidth.value).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+
+                // Sliding translucent glass loupe with gel stretch deformation during travel
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                        .width(tabWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = 1f + 0.09f * travelFraction
+                            scaleY = 1f - 0.07f * travelFraction
+                        }
+                        .clip(CircleShape)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.18f),
+                                    Color.White.copy(alpha = 0.09f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.36f),
+                                    Color.White.copy(alpha = 0.05f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { (tab, icon) ->
+                        val selected = currentTab == tab
+                        val tint by animateColorAsState(
+                            targetValue = if (selected) VaultColors.TextPrimary else VaultColors.TextMuted,
+                            animationSpec = tween(180),
+                            label = "dockTint"
+                        )
+                        val iconLift by animateFloatAsState(
+                            targetValue = if (selected && !reducedMotion) 1.06f else 0.96f,
+                            animationSpec = if (reducedMotion) snap() else MotionTokens.SpringSnappy,
+                            label = "dockIconScale"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .liquidGlassPress(scaleDown = 0.94f, haptic = true, shape = CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onSelectTab(tab) },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = tint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.label,
-                                color = tint,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = iconLift
+                                    scaleY = iconLift
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = tab.label,
+                                    tint = tint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = tab.label,
+                                    color = tint,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -531,6 +653,7 @@ fun FloatingLiquidDock(
                     ambientColor = Color.Black.copy(alpha = 0.7f),
                     spotColor = Color.Black.copy(alpha = 0.8f)
                 )
+                .liquidGlassPress(scaleDown = 0.90f, haptic = true, shape = CircleShape)
                 .clickable(onClick = onAddClick),
             shape = CircleShape,
             topColor = Color(0xCC212840),
@@ -545,6 +668,7 @@ fun FloatingLiquidDock(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(28.dp)
+                    .graphicsLayer { rotationZ = addRotation }
             )
         }
     }
@@ -554,8 +678,10 @@ fun FloatingLiquidDock(
 fun MacOsGlassFolderCard(
     folder: FolderSummary,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    index: Int = 0
 ) {
+    val reducedMotion = LocalReducedMotion.current
     val (accentColor, iconVector) = when (folder.key) {
         QuickFolderKey.DOWNLOADS -> VaultColors.AccentCyan to Icons.Rounded.Folder
         QuickFolderKey.DOCUMENTS -> VaultColors.AccentBlue to Icons.Rounded.Description
@@ -563,17 +689,32 @@ fun MacOsGlassFolderCard(
         QuickFolderKey.VIDEOS -> VaultColors.AccentCoral to Icons.Rounded.Movie
     }
 
+    var isPressed by remember { mutableStateOf(false) }
+    val sheetLift by animateDpAsState(
+        targetValue = if (isPressed && !reducedMotion) (-3).dp else 0.dp,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.snappySpec(),
+        label = "folderSheetLift"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(150.dp)
+            .staggeredGlassReveal(index = index, key = folder.path)
             .clip(RoundedCornerShape(22.dp))
+            .liquidGlassPress(
+                scaleDown = 0.95f,
+                haptic = true,
+                shape = RoundedCornerShape(22.dp),
+                onPressChange = { isPressed = it }
+            )
             .clickable(onClick = onClick)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val r = 22.dp.toPx()
+            val liftPx = sheetLift.toPx()
 
             // Back folder silhouette with top-left raised tab
             val tabWidth = w * 0.44f
@@ -608,8 +749,8 @@ fun MacOsGlassFolderCard(
                 style = Stroke(width = 1.dp.toPx())
             )
 
-            // Sheet 1 peeking out from pocket on top-right
-            val sheet1Top = 12.dp.toPx()
+            // Sheet 1 peeking out from pocket on top-right (lifts upward on touch)
+            val sheet1Top = (12.dp.toPx() + liftPx * 1.15f).coerceAtLeast(4.dp.toPx())
             drawRoundRect(
                 brush = Brush.linearGradient(
                     listOf(Color(0x528EA6E8), Color(0x1E3D4D7A))
@@ -618,8 +759,8 @@ fun MacOsGlassFolderCard(
                 size = Size(w * 0.68f, h * 0.40f),
                 cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
             )
-            // Sheet 2 peeking slightly lower
-            val sheet2Top = 21.dp.toPx()
+            // Sheet 2 peeking slightly lower (lifts upward on touch)
+            val sheet2Top = (21.dp.toPx() + liftPx).coerceAtLeast(9.dp.toPx())
             drawRoundRect(
                 brush = Brush.linearGradient(
                     listOf(Color(0x66B4C8FF), Color(0x284C5F96))
