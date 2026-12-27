@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
 
             GlassVaultTheme(
                 themeMode = state.settings.themeMode,
+                appFont = state.settings.appFont,
                 enhancedBlur = state.settings.enhancedGlassBlur
             ) {
                 if (state.hasPermission) {

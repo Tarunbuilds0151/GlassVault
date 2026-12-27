@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -489,7 +490,8 @@ fun GlassSearchBar(
                     textStyle = TextStyle(
                         color = palette.textPrimary,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = LocalTextStyle.current.fontFamily
                     ),
                     cursorBrush = Brush.verticalGradient(
                         listOf(VaultColors.CatPhotos, palette.textPrimary)

@@ -344,6 +344,7 @@ fun GlassVaultApp(
                             state = state,
                             onOpenPermissionSettings = onOpenPermissionSettings,
                             onThemeModeChange = viewModel::setThemeMode,
+                            onAppFontChange = viewModel::setAppFont,
                             onToggleShowHidden = viewModel::setShowHiddenFiles,
                             onToggleEnhancedBlur = viewModel::setEnhancedGlassBlur
                         )

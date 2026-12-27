@@ -2,6 +2,7 @@ package com.glassvault.app.model
 
 import android.os.Build
 import androidx.compose.runtime.Immutable
+import com.glassvault.app.ui.theme.AppFont
 
 enum class NavTab(val route: String, val label: String) {
     HOME("home", "Home"),
@@ -102,5 +103,6 @@ data class JunkScanResult(
 data class AppSettings(
     val showHiddenFiles: Boolean = false,
     val enhancedGlassBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appFont: AppFont = AppFont.SF_PRO_TEXT
 )

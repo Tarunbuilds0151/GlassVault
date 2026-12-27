@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -17,10 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.glassvault.app.model.ThemeMode
 
@@ -235,50 +230,10 @@ private fun animatePalette(target: GlassPalette): GlassPalette {
     )
 }
 
-private fun typographyFor(textPrimary: Color, textMuted: Color): Typography = Typography(
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        letterSpacing = (-0.4).sp,
-        color = textPrimary
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        letterSpacing = (-0.2).sp,
-        color = textPrimary
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        color = textPrimary
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        color = textPrimary
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        color = textMuted
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        color = textMuted
-    )
-)
-
 @Composable
 fun GlassVaultTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    appFont: AppFont = AppFont.SF_PRO_TEXT,
     enhancedBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -291,6 +246,7 @@ fun GlassVaultTheme(
     val reducedMotion = rememberReducedMotion()
     val rawPalette = if (isDark) VaultColors.ObsidianDark else VaultColors.LightStudio
     val palette = if (reducedMotion) rawPalette else animatePalette(rawPalette)
+    val appTypography = buildAppTypography(appFont)
 
     val view = LocalView.current
     SideEffect {
@@ -337,7 +293,7 @@ fun GlassVaultTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typographyFor(palette.textPrimary, palette.textMuted),
+            typography = appTypography,
             content = content
         )
     }

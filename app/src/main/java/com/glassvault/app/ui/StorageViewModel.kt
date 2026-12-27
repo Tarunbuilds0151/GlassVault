@@ -16,6 +16,7 @@ import com.glassvault.app.model.SortOrder
 import com.glassvault.app.model.StorageStats
 import com.glassvault.app.model.ThemeMode
 import com.glassvault.app.model.VaultFile
+import com.glassvault.app.ui.theme.AppFont
 import com.glassvault.app.util.formatBytes
 import com.glassvault.app.util.hasStoragePermission
 import kotlinx.coroutines.Job
@@ -68,7 +69,10 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                 ),
                 themeMode = runCatching {
                     ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
-                }.getOrDefault(ThemeMode.SYSTEM)
+                }.getOrDefault(ThemeMode.SYSTEM),
+                appFont = runCatching {
+                    AppFont.valueOf(prefs.getString("app_font", AppFont.SF_PRO_TEXT.name) ?: AppFont.SF_PRO_TEXT.name)
+                }.getOrDefault(AppFont.SF_PRO_TEXT)
             )
         )
     )
@@ -280,6 +284,11 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString("theme_mode", mode.name).apply()
         _uiState.update { it.copy(settings = it.settings.copy(themeMode = mode)) }
+    }
+
+    fun setAppFont(font: AppFont) {
+        prefs.edit().putString("app_font", font.name).apply()
+        _uiState.update { it.copy(settings = it.settings.copy(appFont = font)) }
     }
 
     fun toggleTheme(isCurrentlyDark: Boolean) {
