@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,8 +176,9 @@ fun FoldersScreen(
                     Text(
                         text = state.selectedCategoryFilter?.label ?: "All Files",
                         color = VaultColors.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "${formatCount(displayedFiles.size)} items",
@@ -227,18 +230,14 @@ fun FoldersScreen(
                     modifier = Modifier
                         .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                         .clip(CircleShape)
-                        .glassSurface(
-                            shape = CircleShape,
-                            topColor = VaultColors.HeroBlueMid.copy(alpha = 0.45f),
-                            bottomColor = VaultColors.HeroBlueDeep
-                        )
+                        .background(VaultColors.ObsidianCtaBottom, CircleShape)
                         .clickable(onClick = onClearCategoryFilter)
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Category: ${state.selectedCategoryFilter.label}",
-                            color = VaultColors.TextPrimary,
+                            text = state.selectedCategoryFilter.label,
+                            color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -246,7 +245,7 @@ fun FoldersScreen(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear category",
-                            tint = VaultColors.TextIce,
+                            tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -276,10 +275,14 @@ fun FoldersScreen(
                             modifier = Modifier
                                 .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                                 .clip(CircleShape)
-                                .glassSurface(
-                                    shape = CircleShape,
-                                    topColor = if (isCurrent) VaultColors.HeroBlueMid.copy(alpha = 0.45f) else VaultColors.GlassTopFill,
-                                    bottomColor = if (isCurrent) VaultColors.HeroBlueDeep else VaultColors.GlassBottomFill
+                                .then(
+                                    if (isCurrent) {
+                                        Modifier
+                                            .background(VaultColors.CardWhite, CircleShape)
+                                            .border(1.dp, VaultColors.CardHairline, CircleShape)
+                                    } else {
+                                        Modifier.glassSurface(shape = CircleShape)
+                                    }
                                 )
                                 .clickable { onNavigateToDirectory(path) }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -295,7 +298,7 @@ fun FoldersScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = VaultColors.TextMuted,
+                                tint = VaultColors.IconSilver,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -326,7 +329,9 @@ fun FoldersScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .staggeredGlassReveal(index = 0),
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        topColor = VaultColors.CardWhite,
+                        bottomColor = VaultColors.CardWhite
                     ) {
                         Text(
                             text = "This folder is empty",
@@ -433,11 +438,14 @@ private fun SortRow(
                 modifier = Modifier
                     .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                     .clip(CircleShape)
-                    .glassSurface(
-                        shape = CircleShape,
-                        topColor = if (selected) Color.White.copy(alpha = 0.18f) else VaultColors.GlassTopFill,
-                        bottomColor = if (selected) Color(0xCC182242) else VaultColors.GlassBottomFill,
-                        rimBright = if (selected) Color.White.copy(alpha = 0.35f) else VaultColors.GlassRimBright
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(VaultColors.CardWhite, CircleShape)
+                                .border(1.dp, VaultColors.CardHairline, CircleShape)
+                        } else {
+                            Modifier.glassSurface(shape = CircleShape)
+                        }
                     )
                     .clickable { onSelect(order) }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -466,7 +474,12 @@ private fun FileGridGlassCard(
             .height(152.dp)
             .liquidGlassPress(scaleDown = 0.96f, haptic = true, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        topColor = Color(0xF8FFFFFF),
+        bottomColor = Color(0xEEFFFFFF),
+        rimBright = Color.White,
+        rimDim = VaultColors.CardHairline,
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier

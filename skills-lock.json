@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "computedHash": "d1286bfd40bb6612bda04ae5d3bdc9dcbafe13980e97d5e721b076a7b90942ad",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "compose-animation": {
+      "commit": "bb5b81ed474a40e5aad0d8a1115044af963a0ea9",
+      "computedHash": "6d321a7032e9eaac1e3385dd65036d77d8420ce175748d1b9aada314fc91b2bc",
+      "skillPath": "skills/compose-animation/SKILL.md",
+      "source": "piyushverma0/android-agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

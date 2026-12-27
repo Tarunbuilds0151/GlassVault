@@ -1,5 +1,6 @@
 package com.glassvault.app.ui
 
+import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -20,6 +21,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,7 +37,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -89,6 +93,16 @@ fun GlassVaultApp(
     var viewerInitialIndex by remember { mutableIntStateOf(0) }
     var showPhotoViewer by remember { mutableStateOf(false) }
     var cleanOpenedFromHome by remember { mutableStateOf(false) }
+
+    // Set light system bars with dark icons across light studio UI (dark icons off in dark Photo Viewer)
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        val useLightBars = !showPhotoViewer
+        controller.isAppearanceLightStatusBars = useLightBars
+        controller.isAppearanceLightNavigationBars = useLightBars
+    }
 
     // Scroll-reactive dock state driven by NestedScrollConnection across all scrollable tabs
     var isDockCompacted by remember { mutableStateOf(false) }
@@ -365,14 +379,14 @@ fun GlassVaultApp(
                     .padding(
                         start = 20.dp,
                         end = 20.dp,
-                        bottom = if (currentRoute == NavTab.CLEAN.route) 166.dp else 96.dp
+                        bottom = if (currentRoute == NavTab.CLEAN.route) 160.dp else 94.dp
                     )
             ) { data ->
                 Snackbar(
                     snackbarData = data,
                     shape = RoundedCornerShape(16.dp),
-                    containerColor = Color(0xEE181F36),
-                    contentColor = VaultColors.TextPrimary
+                    containerColor = VaultColors.ObsidianCtaBottom,
+                    contentColor = Color.White
                 )
             }
 

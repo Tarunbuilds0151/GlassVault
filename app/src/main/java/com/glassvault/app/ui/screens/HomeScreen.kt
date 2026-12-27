@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,12 +51,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glassvault.app.model.CategorySummary
+import com.glassvault.app.model.FileCategory
 import com.glassvault.app.model.VaultFile
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.FileIconTile
@@ -123,9 +125,9 @@ fun HomeScreen(
                 Text(
                     text = "GlassVault.",
                     color = VaultColors.TextPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.6).sp
                 )
                 GlassCircleButton(
                     icon = Icons.Rounded.Settings,
@@ -136,7 +138,7 @@ fun HomeScreen(
             }
         }
 
-        // 2. Search Bar
+        // 2. Light Frosted Search Bar
         item(key = "search") {
             GlassSearchBar(
                 query = state.searchQuery,
@@ -157,7 +159,9 @@ fun HomeScreen(
                 item(key = "search_empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        topColor = VaultColors.CardWhite,
+                        bottomColor = VaultColors.CardWhite
                     ) {
                         Text(
                             text = "No matching files found for \"${state.searchQuery}\"",
@@ -184,12 +188,13 @@ fun HomeScreen(
                 }
             }
         } else {
-            // 3. Hero "Available Space" Card with scroll-linked depth parallax
+            // 3. Light-Glass Hero "Available Space" Card with Multi-Color Segmented Bar
             item(key = "hero_space") {
                 AvailableSpaceHeroCard(
                     usedBytes = state.storageStats.usedBytes,
                     totalBytes = state.storageStats.totalBytes,
                     usedFraction = state.storageStats.usedFraction,
+                    categories = state.categories,
                     onClick = onHeroSpaceClick,
                     modifier = Modifier.graphicsLayer {
                         val rawScroll = if (listState.firstVisibleItemIndex == 0) {
@@ -285,7 +290,9 @@ fun HomeScreen(
                 item(key = "recent_empty") {
                     GlassSurfaceBox(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        topColor = VaultColors.CardWhite,
+                        bottomColor = VaultColors.CardWhite
                     ) {
                         Text(
                             text = "No recent files detected on internal storage yet.",
@@ -320,6 +327,7 @@ private fun AvailableSpaceHeroCard(
     usedBytes: Long,
     totalBytes: Long,
     usedFraction: Float,
+    categories: List<CategorySummary>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -329,16 +337,16 @@ private fun AvailableSpaceHeroCard(
         if (usedFraction > 0f) started = true
     }
 
-    val animatedProgress by animateFloatAsState(
+    val animatedUsedFraction by animateFloatAsState(
         targetValue = if (started || reducedMotion) usedFraction.coerceIn(0f, 1f) else 0f,
         animationSpec = if (reducedMotion) snap() else MotionTokens.SpringFluid,
-        label = "heroProgress"
+        label = "heroSegmentedProgress"
     )
 
     val driftPhase = if (reducedMotion) {
         0f
     } else {
-        val infinite = rememberInfiniteTransition(label = "sapphireLightDrift")
+        val infinite = rememberInfiniteTransition(label = "pearlLightDrift")
         val phase by infinite.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
@@ -351,6 +359,22 @@ private fun AvailableSpaceHeroCard(
         phase
     }
 
+    val orderedSegments = remember(categories) {
+        val byCat = categories.associateBy { it.category }
+        val specs = listOf(
+            FileCategory.PHOTOS to VaultColors.CatPhotos,
+            FileCategory.AUDIO to VaultColors.CatAudio,
+            FileCategory.VIDEOS to VaultColors.CatVideos,
+            FileCategory.DOCUMENTS to VaultColors.CatDocuments,
+            FileCategory.APKS_OTHER to VaultColors.CatCache
+        )
+        val totalMeasured = specs.sumOf { (cat, _) -> byCat[cat]?.totalBytes ?: 0L }.coerceAtLeast(1L)
+        specs.mapNotNull { (cat, color) ->
+            val bytes = byCat[cat]?.totalBytes ?: 0L
+            if (bytes > 0L) (bytes.toFloat() / totalMeasured.toFloat()) to color else null
+        }
+    }
+
     StackedGlassHeroCard(
         modifier = modifier,
         cornerRadius = 24.dp,
@@ -361,57 +385,20 @@ private fun AvailableSpaceHeroCard(
                 .fillMaxWidth()
                 .height(140.dp)
         ) {
-            // Organic liquid-glass cloudy waves + sinusoidal sapphire light drift + 4x4 dot matrix
+            // Subtle luminous light-studio refraction + soft azure-pearl orb drift
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
 
-                // Deep sapphire diagonal wash
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            VaultColors.HeroBlueDark.copy(alpha = 0.85f),
-                            VaultColors.HeroBlueMid.copy(alpha = 0.55f),
-                            VaultColors.HeroBlueDeep.copy(alpha = 0.92f)
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(w, h)
-                    )
-                )
-
-                val waveDriftY = sin(driftPhase) * 0.06f
-                // Organic cloudy wave highlight 1
-                val wave1 = Path().apply {
-                    moveTo(0f, h * (0.68f + waveDriftY))
-                    cubicTo(
-                        w * 0.25f, h * (0.35f - waveDriftY),
-                        w * 0.55f, h * (0.95f + waveDriftY),
-                        w * 0.88f, h * (0.25f - waveDriftY)
-                    )
-                    lineTo(w, 0f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(
-                    path = wave1,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color(0x385E7CE2),
-                            Color(0x0A1B2754)
-                        )
-                    )
-                )
-
-                // Soft drifting ambient orb
                 val orbCenter = Offset(
-                    x = w * (0.76f + 0.06f * cos(driftPhase)),
-                    y = h * (0.28f + 0.08f * sin(driftPhase))
+                    x = w * (0.78f + 0.05f * cos(driftPhase)),
+                    y = h * (0.28f + 0.07f * sin(driftPhase))
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x5280A3FF),
+                            VaultColors.CatPhotos.copy(alpha = 0.14f),
+                            VaultColors.CatAudio.copy(alpha = 0.06f),
                             Color.Transparent
                         ),
                         center = orbCenter,
@@ -420,20 +407,6 @@ private fun AvailableSpaceHeroCard(
                     radius = w * 0.45f,
                     center = orbCenter
                 )
-
-                // Faint 4x4 dot matrix in top-right corner
-                val startX = w - 58.dp.toPx()
-                val startY = 18.dp.toPx()
-                val step = 11.dp.toPx()
-                for (row in 0 until 4) {
-                    for (col in 0 until 4) {
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.16f - (row * 0.02f)),
-                            radius = 1.6.dp.toPx(),
-                            center = Offset(startX + col * step, startY + row * step)
-                        )
-                    }
-                }
             }
 
             Row(
@@ -442,23 +415,18 @@ private fun AvailableSpaceHeroCard(
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left 52.dp frosted folder icon with tiny bright status dot
                 Box(
                     modifier = Modifier
                         .size(52.dp)
-                        .glassSurface(
-                            shape = RoundedCornerShape(16.dp),
-                            topColor = Color.White.copy(alpha = 0.22f),
-                            bottomColor = Color(0x881A2447),
-                            rimBright = Color.White.copy(alpha = 0.42f),
-                            rimDim = Color.White.copy(alpha = 0.08f)
-                        ),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(VaultColors.CatPhotos.copy(alpha = 0.12f))
+                        .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
-                        tint = VaultColors.TextPrimary,
+                        tint = VaultColors.CatPhotos,
                         modifier = Modifier.size(26.dp)
                     )
                     Box(
@@ -467,8 +435,8 @@ private fun AvailableSpaceHeroCard(
                             .padding(8.dp)
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(VaultColors.AccentCyan)
-                            .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                            .background(VaultColors.CatPhotos)
+                            .border(1.dp, Color.White, CircleShape)
                     )
                 }
 
@@ -488,35 +456,47 @@ private fun AvailableSpaceHeroCard(
                         } else {
                             "Calculating local storage..."
                         },
-                        color = VaultColors.TextIce,
+                        color = VaultColors.TextMuted,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(14.dp))
 
-                    // 6.dp rounded horizontal progress bar
+                    // Multi-color segmented bar matching the 5 category colors
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
+                            .height(8.dp)
                             .clip(CircleShape)
-                            .background(Color(0x660B1024))
+                            .background(Color(0xFFEAECEF))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedProgress)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFFA7C1FF),
-                                            VaultColors.TextPrimary
-                                        )
+                        if (animatedUsedFraction > 0.01f) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedUsedFraction.coerceIn(0.04f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(CircleShape),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (orderedSegments.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(VaultColors.CatPhotos, CircleShape)
                                     )
-                                )
-                        )
+                                } else {
+                                    orderedSegments.forEach { (weight, color) ->
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(weight.coerceAtLeast(0.06f))
+                                                .fillMaxHeight()
+                                                .background(color)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -554,7 +534,7 @@ private fun SectionHeaderRow(
                 Icon(
                     imageVector = Icons.Rounded.MoreHoriz,
                     contentDescription = "View all",
-                    tint = VaultColors.TextIce,
+                    tint = VaultColors.IconCharcoal,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -575,7 +555,12 @@ fun RecentFileGlassRow(
             .height(78.dp)
             .liquidGlassPress(scaleDown = 0.97f, haptic = true, shape = RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        topColor = Color(0xF5FFFFFF),
+        bottomColor = Color(0xEBFFFFFF),
+        rimBright = Color.White,
+        rimDim = VaultColors.CardHairline,
+        shadowElevation = 6.dp
     ) {
         Row(
             modifier = Modifier

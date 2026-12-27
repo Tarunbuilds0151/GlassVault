@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.glassvault.app.ui.VaultUiState
 import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.VaultColors
-import com.glassvault.app.ui.theme.glassSurface
 import com.glassvault.app.ui.theme.liquidGlassPress
 import com.glassvault.app.ui.theme.staggeredGlassReveal
 
@@ -74,8 +73,9 @@ fun SettingsScreen(
             Text(
                 text = "Settings",
                 color = VaultColors.TextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp
             )
         }
 
@@ -85,9 +85,14 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .staggeredGlassReveal(index = 0)
-                    .liquidGlassPress(scaleDown = 0.97f, shape = RoundedCornerShape(22.dp))
+                    .liquidGlassPress(scaleDown = 0.97f, shape = RoundedCornerShape(24.dp))
                     .clickable(onClick = onOpenPermissionSettings),
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(24.dp),
+                topColor = VaultColors.CardWhite,
+                bottomColor = VaultColors.CardWhite,
+                rimBright = Color.White,
+                rimDim = VaultColors.CardHairline,
+                shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -95,20 +100,18 @@ fun SettingsScreen(
                         .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val permColor = if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.CatDocuments
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
-                            .glassSurface(
-                                shape = RoundedCornerShape(14.dp),
-                                topColor = VaultColors.AccentEmerald.copy(alpha = 0.22f),
-                                bottomColor = Color(0xCC121625)
-                            ),
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(permColor),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Security,
                             contentDescription = null,
-                            tint = if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.AccentCoral,
+                            tint = Color.White,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -134,21 +137,13 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(
-                                (if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.AccentCoral)
-                                    .copy(alpha = 0.16f)
-                            )
-                            .border(
-                                1.dp,
-                                (if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.AccentCoral)
-                                    .copy(alpha = 0.4f),
-                                CircleShape
-                            )
+                            .background(permColor.copy(alpha = 0.14f))
+                            .border(1.dp, permColor.copy(alpha = 0.30f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = if (state.hasPermission) "Granted" else "Missing",
-                            color = if (state.hasPermission) VaultColors.AccentEmerald else VaultColors.AccentCoral,
+                            color = permColor,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -157,18 +152,23 @@ fun SettingsScreen(
             }
         }
 
-        // Toggle Cards
+        // Toggle Cards with hairline #EFEFF4 dividers
         item {
             GlassSurfaceBox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .staggeredGlassReveal(index = 1),
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(24.dp),
+                topColor = VaultColors.CardWhite,
+                bottomColor = VaultColors.CardWhite,
+                rimBright = Color.White,
+                rimDim = VaultColors.CardHairline,
+                shadowElevation = 8.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsToggleRow(
                         icon = Icons.Rounded.Visibility,
-                        iconTint = VaultColors.AccentCyan,
+                        iconBg = VaultColors.CatPhotos,
                         title = "Show Hidden Files",
                         subtitle = "Include dotfiles and hidden directories in scans",
                         checked = state.settings.showHiddenFiles,
@@ -176,17 +176,18 @@ fun SettingsScreen(
                         onCheckedChange = onToggleShowHidden
                     )
                     HorizontalDivider(
-                        color = Color.White.copy(alpha = 0.08f),
-                        modifier = Modifier.padding(horizontal = 18.dp)
+                        thickness = 0.5.dp,
+                        color = VaultColors.DividerHairline,
+                        modifier = Modifier.padding(start = 70.dp, end = 18.dp)
                     )
                     SettingsToggleRow(
                         icon = Icons.Rounded.BlurOn,
-                        iconTint = VaultColors.AccentViolet,
+                        iconBg = VaultColors.CatVideos,
                         title = "Enhanced Glass Blur",
                         subtitle = if (supportsRenderEffect) {
                             "Hardware RenderEffect diffusion on Android 12+"
                         } else {
-                            "Uses layered translucent fallback on Android < 12"
+                            "Uses crisp light frosted fallback on Android < 12"
                         },
                         checked = state.settings.enhancedGlassBlur && supportsRenderEffect,
                         enabled = supportsRenderEffect,
@@ -202,24 +203,26 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .staggeredGlassReveal(index = 2),
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(24.dp),
+                topColor = VaultColors.CardWhite,
+                bottomColor = VaultColors.CardWhite,
+                rimBright = Color.White,
+                rimDim = VaultColors.CardHairline,
+                shadowElevation = 8.dp
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .glassSurface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    topColor = VaultColors.HeroBlueMid.copy(alpha = 0.45f),
-                                    bottomColor = VaultColors.HeroBlueDeep
-                                ),
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(VaultColors.CatAudio),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
                                 contentDescription = null,
-                                tint = VaultColors.TextPrimary,
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -233,13 +236,13 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = "100% Local-Only • Zero Telemetry or Cloud Sync",
-                                color = VaultColors.TextIce,
+                                color = VaultColors.TextMuted,
                                 fontSize = 12.sp
                             )
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier
@@ -261,14 +264,14 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = "https://github.com/Tarunbuilds0151",
-                                color = VaultColors.AccentBlue,
+                                color = VaultColors.CatPhotos,
                                 fontSize = 12.sp
                             )
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = "Open GitHub",
-                            tint = VaultColors.TextMuted,
+                            tint = VaultColors.IconSilver,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -281,7 +284,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsToggleRow(
     icon: ImageVector,
-    iconTint: Color,
+    iconBg: Color,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -297,18 +300,15 @@ private fun SettingsToggleRow(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .glassSurface(
-                    shape = RoundedCornerShape(13.dp),
-                    topColor = iconTint.copy(alpha = 0.22f),
-                    bottomColor = Color(0xCC121625)
-                ),
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconBg),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
+                tint = Color.White,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -333,10 +333,11 @@ private fun SettingsToggleRow(
             enabled = enabled,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = VaultColors.TextPrimary,
-                checkedTrackColor = VaultColors.HeroBlueMid,
-                uncheckedThumbColor = VaultColors.TextMuted,
-                uncheckedTrackColor = Color(0xFF1A2033)
+                checkedThumbColor = Color.White,
+                checkedTrackColor = VaultColors.CatPhotos,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFDDE0E9),
+                uncheckedBorderColor = Color.Transparent
             )
         )
     }

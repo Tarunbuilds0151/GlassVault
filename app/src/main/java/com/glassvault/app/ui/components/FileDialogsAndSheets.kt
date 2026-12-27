@@ -80,7 +80,6 @@ import com.glassvault.app.ui.theme.GlassSurfaceBox
 import com.glassvault.app.ui.theme.LocalReducedMotion
 import com.glassvault.app.ui.theme.MotionTokens
 import com.glassvault.app.ui.theme.VaultColors
-import com.glassvault.app.ui.theme.glassSurface
 import com.glassvault.app.ui.theme.liquidGlassPress
 import com.glassvault.app.ui.theme.rubberBandOffset
 import com.glassvault.app.ui.theme.staggeredGlassReveal
@@ -107,8 +106,9 @@ fun PermissionGateScreen(
                     .fillMaxWidth()
                     .staggeredGlassReveal(index = 0),
                 shape = RoundedCornerShape(28.dp),
-                topColor = Color(0xD81B2340),
-                bottomColor = Color(0xEE0D101B)
+                topColor = Color(0xF5FFFFFF),
+                bottomColor = Color(0xE8F7F9FC),
+                shadowElevation = 18.dp
             ) {
                 Column(
                     modifier = Modifier.padding(26.dp),
@@ -117,17 +117,15 @@ fun PermissionGateScreen(
                     Box(
                         modifier = Modifier
                             .size(72.dp)
-                            .glassSurface(
-                                shape = CircleShape,
-                                topColor = VaultColors.HeroBlueMid.copy(alpha = 0.55f),
-                                bottomColor = VaultColors.HeroBlueDeep
-                            ),
+                            .clip(CircleShape)
+                            .background(VaultColors.CatPhotos.copy(alpha = 0.14f), CircleShape)
+                            .border(1.dp, VaultColors.CatPhotos.copy(alpha = 0.28f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LockOpen,
                             contentDescription = "Storage permission",
-                            tint = VaultColors.TextPrimary,
+                            tint = VaultColors.CatPhotos,
                             modifier = Modifier.size(34.dp)
                         )
                     }
@@ -146,7 +144,7 @@ fun PermissionGateScreen(
                         } else {
                             "GlassVault needs storage access to browse folders, preview photos, and manage files directly on your device."
                         },
-                        color = VaultColors.TextIce,
+                        color = VaultColors.TextSecondary,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center
@@ -155,34 +153,23 @@ fun PermissionGateScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(52.dp)
                             .liquidGlassPress(scaleDown = 0.96f, shape = CircleShape)
                             .clip(CircleShape)
                             .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        VaultColors.AmberCtaStart,
-                                        VaultColors.AmberCtaMid,
-                                        VaultColors.AmberCtaEnd
-                                    )
-                                )
-                            )
-                            .border(
-                                1.dp,
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.45f),
-                                        Color.White.copy(alpha = 0.08f)
+                                        VaultColors.ObsidianCtaTop,
+                                        VaultColors.ObsidianCtaBottom
                                     )
-                                ),
-                                CircleShape
+                                )
                             )
                             .clickable(onClick = onGrantClick),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (isApi30Plus) "Allow All Files Access" else "Grant Storage Access",
-                            color = VaultColors.TextPrimary,
+                            color = Color.White,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -298,7 +285,7 @@ private fun GlassInteractiveSheet(
         BackHandler { dismissFast() }
 
         val dragProgress = (sheetOffsetY.value / 500f).coerceIn(0f, 1f)
-        val dimAlpha = (0.64f * backdropAlpha.value * (1f - dragProgress * 0.7f)).coerceIn(0f, 0.7f)
+        val dimAlpha = (0.30f * backdropAlpha.value * (1f - dragProgress * 0.7f)).coerceIn(0f, 0.35f)
 
         Box(
             modifier = Modifier
@@ -373,10 +360,11 @@ private fun GlassInteractiveSheet(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                topColor = Color(0xF0151A2D),
-                bottomColor = Color(0xFA0C0F1A),
-                rimBright = Color.White.copy(alpha = 0.28f),
-                rimDim = Color.White.copy(alpha = 0.04f)
+                topColor = Color(0xFAFFFFFF),
+                bottomColor = Color(0xF5F6F7FA),
+                rimBright = Color.White,
+                rimDim = Color(0xCCE2E5EC),
+                shadowElevation = 22.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -390,7 +378,7 @@ private fun GlassInteractiveSheet(
                             .padding(top = 4.dp, bottom = 14.dp)
                             .size(width = 42.dp, height = 4.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.28f))
+                            .background(Color(0xFFD5D8E0))
                     )
                     content(::dismissFast)
                 }
@@ -436,7 +424,7 @@ private fun AnimatedGlassDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.56f * alpha.value))
+                .background(Color.Black.copy(alpha = 0.28f * alpha.value))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -459,8 +447,9 @@ private fun AnimatedGlassDialog(
                         onClick = {}
                     ),
                 shape = RoundedCornerShape(24.dp),
-                topColor = Color(0xEC1B2238),
-                bottomColor = Color(0xF50E121D)
+                topColor = Color(0xFCFFFFFF),
+                bottomColor = Color(0xF5F7F8FC),
+                shadowElevation = 20.dp
             ) {
                 content(::dismissSmooth)
             }
@@ -499,7 +488,7 @@ fun FileActionsSheet(
             }
         }
         Spacer(Modifier.height(16.dp))
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+        HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
         Spacer(Modifier.height(8.dp))
 
         SheetActionItem(
@@ -539,7 +528,7 @@ fun FileActionsSheet(
         SheetActionItem(
             icon = Icons.Rounded.DeleteOutline,
             label = "Delete",
-            tint = VaultColors.AccentCoral,
+            tint = VaultColors.CatDocuments,
             onClick = {
                 dismissSheet()
                 onDelete()
@@ -656,9 +645,9 @@ private fun GlassInputDialog(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = VaultColors.TextPrimary,
                     unfocusedTextColor = VaultColors.TextPrimary,
-                    focusedBorderColor = VaultColors.AccentBlue,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.20f),
-                    cursorColor = VaultColors.AccentBlue
+                    focusedBorderColor = VaultColors.CatPhotos,
+                    unfocusedBorderColor = VaultColors.CardHairline,
+                    cursorColor = VaultColors.CatPhotos
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -676,11 +665,10 @@ private fun GlassInputDialog(
                         .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                         .clip(CircleShape)
                         .background(
-                            Brush.horizontalGradient(
-                                listOf(VaultColors.HeroBlueMid, VaultColors.HeroBlueDark)
+                            Brush.verticalGradient(
+                                listOf(VaultColors.ObsidianCtaTop, VaultColors.ObsidianCtaBottom)
                             )
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                         .clickable {
                             onConfirm()
                             dismissDialog()
@@ -689,7 +677,7 @@ private fun GlassInputDialog(
                 ) {
                     Text(
                         text = confirmLabel,
-                        color = VaultColors.TextPrimary,
+                        color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -716,7 +704,7 @@ fun DeleteConfirmDialog(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "\"${file.name}\" will be permanently removed from your device storage.",
-                color = VaultColors.TextIce,
+                color = VaultColors.TextSecondary,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
@@ -733,11 +721,7 @@ fun DeleteConfirmDialog(
                     modifier = Modifier
                         .liquidGlassPress(scaleDown = 0.94f, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(VaultColors.AmberCtaStart, VaultColors.AmberCtaMid)
-                            )
-                        )
+                        .background(VaultColors.CatDocuments)
                         .clickable {
                             onConfirm()
                             dismissDialog()
@@ -746,7 +730,7 @@ fun DeleteConfirmDialog(
                 ) {
                     Text(
                         text = "Delete",
-                        color = VaultColors.TextPrimary,
+                        color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -777,7 +761,7 @@ fun FileDetailsDialog(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            HorizontalDivider(thickness = 0.5.dp, color = VaultColors.DividerHairline)
             Spacer(Modifier.height(12.dp))
             DetailRow("Type", if (file.isDirectory) "Folder" else file.mimeType)
             DetailRow(
@@ -792,7 +776,7 @@ fun FileDetailsDialog(
             Spacer(Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = dismissDialog) {
-                    Text("Close", color = VaultColors.AccentBlue, fontWeight = FontWeight.SemiBold)
+                    Text("Close", color = VaultColors.CatPhotos, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -820,24 +804,21 @@ fun JunkCleanSheet(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .glassSurface(
-                        shape = RoundedCornerShape(14.dp),
-                        topColor = VaultColors.AmberCtaMid.copy(alpha = 0.35f),
-                        bottomColor = VaultColors.AmberCtaEnd.copy(alpha = 0.45f)
-                    ),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(VaultColors.CatCache.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CleaningServices,
                     contentDescription = null,
-                    tint = VaultColors.TextPrimary,
+                    tint = VaultColors.CatCache,
                     modifier = Modifier.size(22.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isScanning) "Scanning Junk..." else "Ready to Clean",
+                    text = if (isScanning) "Scanning Cache..." else "Ready to Clean",
                     color = VaultColors.TextPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -863,12 +844,15 @@ fun JunkCleanSheet(
                     .height(140.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = VaultColors.AmberCtaMid)
+                CircularProgressIndicator(color = VaultColors.CatPhotos)
             }
         } else if (result == null || result.totalCount == 0) {
-            GlassSurfaceBox(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFFF6F7FA))
+                    .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(18.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(18.dp),
@@ -883,7 +867,7 @@ fun JunkCleanSheet(
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = "Your storage is clean! No residual cache, empty directories, or temp files found.",
-                        color = VaultColors.TextIce,
+                        color = VaultColors.TextSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
                     )
@@ -898,9 +882,12 @@ fun JunkCleanSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(result.items.take(40), key = { it.path }) { item ->
-                    GlassSurfaceBox(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
+                            .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(14.dp))
                     ) {
                         Row(
                             modifier = Modifier
@@ -925,7 +912,7 @@ fun JunkCleanSheet(
                             }
                             Text(
                                 text = formatBytes(item.sizeBytes),
-                                color = VaultColors.TextIce,
+                                color = VaultColors.TextSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -934,9 +921,12 @@ fun JunkCleanSheet(
                 }
                 if (result.emptyDirs.isNotEmpty()) {
                     item {
-                        GlassSurfaceBox(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White)
+                                .border(1.dp, VaultColors.CardHairline, RoundedCornerShape(14.dp))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -946,7 +936,7 @@ fun JunkCleanSheet(
                             ) {
                                 Text(
                                     text = "${result.emptyDirs.size} empty directories",
-                                    color = VaultColors.TextIce,
+                                    color = VaultColors.TextPrimary,
                                     fontSize = 13.sp,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -966,19 +956,17 @@ fun JunkCleanSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(52.dp)
                     .liquidGlassPress(scaleDown = 0.96f, shape = CircleShape)
                     .clip(CircleShape)
                     .background(
-                        Brush.horizontalGradient(
+                        Brush.verticalGradient(
                             listOf(
-                                VaultColors.AmberCtaStart,
-                                VaultColors.AmberCtaMid,
-                                VaultColors.AmberCtaEnd
+                                VaultColors.ObsidianCtaTop,
+                                VaultColors.ObsidianCtaBottom
                             )
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                     .clickable {
                         onConfirmClean()
                         dismissSheet()
@@ -987,7 +975,7 @@ fun JunkCleanSheet(
             ) {
                 Text(
                     text = "Clean ${formatBytes(result.totalBytes)} Now",
-                    color = VaultColors.TextPrimary,
+                    color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )

@@ -2,7 +2,7 @@ package com.glassvault.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -13,49 +13,57 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object VaultColors {
-    val ObsidianCanvas = Color(0xFF07080D)
-    val SapphireGlow = Color(0xFF111936)
-    val GlassTopFill = Color(0xB8181C2C)      // #181C2C @ 72%
-    val GlassBottomFill = Color(0xD10F121D)   // #0F121D @ 82%
-    val GlassSheen = Color(0x14FFFFFF)        // White @ 8%
-    val GlassRimBright = Color(0x38FFFFFF)    // White @ 22%
-    val GlassRimDim = Color(0x0AFFFFFF)       // White @ 4%
+    // Luminous Light iOS Frosted Glass Palette
+    val PearlCanvas = Color(0xFFF4F5F8)
+    val PureWhiteGlow = Color(0xFFFFFFFF)
+    val GlassTopFill = Color(0xD9FFFFFF)      // #FFFFFF @ 85%
+    val GlassBottomFill = Color(0xC2FFFFFF)   // #FFFFFF @ 76%
+    val GlassSheen = Color(0xEBFFFFFF)        // #FFFFFF @ 92%
+    val GlassRimBright = Color(0xE6FFFFFF)    // #FFFFFF @ 90%
+    val GlassRimDim = Color(0x80E2E5EC)       // #E2E5EC @ 50%
 
-    val TextPrimary = Color(0xFFFFFFFF)
-    val TextMuted = Color(0xFF8E94A5)
-    val TextIce = Color(0xFFB8C2E0)
-    val TextSubtleBlue = Color(0xFFA8B3D1)
+    val CardWhite = Color(0xFFFFFFFF)
+    val CardHairline = Color(0xFFE8EAF0)
+    val DividerHairline = Color(0xFFEFEFF4)
+    val SegmentedTrack = Color(0xFFE6E8EE)
+    val AmbientShadow = Color(0x0F000000)     // Black @ 6%
 
-    val HeroBlueDeep = Color(0xFF12172C)
-    val HeroBlueDark = Color(0xFF1B2754)
-    val HeroBlueMid = Color(0xFF3850A8)
+    val TextPrimary = Color(0xFF111114)
+    val TextSecondary = Color(0xFF4A4D57)
+    val TextMuted = Color(0xFF868994)
+    val IconCharcoal = Color(0xFF1C1C1E)
+    val IconSilver = Color(0xFFA1A5B0)
 
-    val AmberCtaStart = Color(0xFFC83E24)
-    val AmberCtaMid = Color(0xFFF07238)
-    val AmberCtaEnd = Color(0xFFA82E1C)
+    // Matte Obsidian Primary Action Pill
+    val ObsidianCtaTop = Color(0xFF2A2A2F)
+    val ObsidianCtaBottom = Color(0xFF1C1C1F)
 
-    val AccentBlue = Color(0xFF5694FF)
-    val AccentCyan = Color(0xFF3CD2D8)
-    val AccentViolet = Color(0xFFA27BFF)
-    val AccentCoral = Color(0xFFFF6D5A)
-    val AccentEmerald = Color(0xFF4BE0A8)
-    val AccentAmber = Color(0xFFFFB24A)
+    // Vibrant Translucent iOS Category Palette
+    val CatPhotos = Color(0xFF38A1FF)         // Sky Azure
+    val CatAudio = Color(0xFF6366F1)          // Periwinkle Indigo
+    val CatVideos = Color(0xFFC04CFD)         // Vivid Purple
+    val CatDocuments = Color(0xFFF43F5E)      // Coral Red
+    val CatCache = Color(0xFFFB923C)          // Warm Amber
+    val AccentEmerald = Color(0xFF10B981)
+
+    // Full-screen Photo Viewer Dark Backdrop
+    val PhotoBackdrop = Color(0xFF0A0A0C)
 }
 
 val LocalEnhancedBlur = staticCompositionLocalOf { false }
 
-private val DarkPalette = darkColorScheme(
-    primary = VaultColors.HeroBlueMid,
-    onPrimary = VaultColors.TextPrimary,
-    secondary = VaultColors.AmberCtaMid,
-    onSecondary = VaultColors.TextPrimary,
-    background = VaultColors.ObsidianCanvas,
+private val LightPalette = lightColorScheme(
+    primary = VaultColors.ObsidianCtaBottom,
+    onPrimary = Color.White,
+    secondary = VaultColors.CatPhotos,
+    onSecondary = Color.White,
+    background = VaultColors.PearlCanvas,
     onBackground = VaultColors.TextPrimary,
-    surface = Color(0xFF0E111C),
+    surface = VaultColors.CardWhite,
     onSurface = VaultColors.TextPrimary,
-    surfaceVariant = Color(0xFF181C2C),
+    surfaceVariant = Color(0xFFECEEF3),
     onSurfaceVariant = VaultColors.TextMuted,
-    error = VaultColors.AccentCoral
+    error = VaultColors.CatDocuments
 )
 
 private val VaultTypography = Typography(
@@ -110,7 +118,7 @@ fun GlassVaultTheme(
         LocalReducedMotion provides reducedMotion
     ) {
         MaterialTheme(
-            colorScheme = DarkPalette,
+            colorScheme = LightPalette,
             typography = VaultTypography,
             content = content
         )

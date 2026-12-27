@@ -134,7 +134,7 @@ fun PhotoViewerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(VaultColors.ObsidianCanvas.copy(alpha = (enterAlpha.value * backdropAlphaFactor).coerceIn(0f, 1f)))
+            .background(VaultColors.PhotoBackdrop.copy(alpha = (enterAlpha.value * backdropAlphaFactor).coerceIn(0f, 1f)))
             .graphicsLayer {
                 val s = enterScale.value
                 scaleX = s
@@ -181,8 +181,10 @@ fun PhotoViewerScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 shape = RoundedCornerShape(22.dp),
-                topColor = Color(0xCC161B2E),
-                bottomColor = Color(0xDD0B0E18)
+                topColor = Color(0xCC1E2028),
+                bottomColor = Color(0xDD111318),
+                rimBright = Color.White.copy(alpha = 0.24f),
+                rimDim = Color.White.copy(alpha = 0.06f)
             ) {
                 Row(
                     modifier = Modifier
@@ -194,13 +196,18 @@ fun PhotoViewerScreen(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         onClick = ::dismissSmooth,
-                        size = 40.dp
+                        size = 40.dp,
+                        iconTint = Color.White,
+                        topColor = Color(0xCC2C2F3A),
+                        bottomColor = Color(0xD91A1C24),
+                        rimBright = Color.White.copy(alpha = 0.28f),
+                        rimDim = Color.White.copy(alpha = 0.06f)
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = currentImage.name,
-                            color = VaultColors.TextPrimary,
+                            color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -208,7 +215,7 @@ fun PhotoViewerScreen(
                         )
                         Text(
                             text = "${pagerState.currentPage + 1} of ${images.size}",
-                            color = VaultColors.TextMuted,
+                            color = Color(0xFFA8ACB8),
                             fontSize = 11.sp
                         )
                     }
@@ -217,13 +224,23 @@ fun PhotoViewerScreen(
                             icon = Icons.Rounded.Share,
                             contentDescription = "Share image",
                             onClick = { onShare(currentImage) },
-                            size = 40.dp
+                            size = 40.dp,
+                            iconTint = Color.White,
+                            topColor = Color(0xCC2C2F3A),
+                            bottomColor = Color(0xD91A1C24),
+                            rimBright = Color.White.copy(alpha = 0.28f),
+                            rimDim = Color.White.copy(alpha = 0.06f)
                         )
                         GlassCircleButton(
                             icon = Icons.Rounded.Info,
                             contentDescription = "Image details",
                             onClick = { showInfoDialog = true },
-                            size = 40.dp
+                            size = 40.dp,
+                            iconTint = Color.White,
+                            topColor = Color(0xCC2C2F3A),
+                            bottomColor = Color(0xD91A1C24),
+                            rimBright = Color.White.copy(alpha = 0.28f),
+                            rimDim = Color.White.copy(alpha = 0.06f)
                         )
                     }
                 }
