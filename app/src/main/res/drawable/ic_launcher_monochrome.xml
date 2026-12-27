@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back folder tab silhouette (Android 13+ themed icon) -->
+    <path
+        android:pathData="M33,31 L46.2,31 C49.1,31 50.8,32.9 52.3,35.2 L54.2,37.8 L75,37.8 C78.3,37.8 81,40.5 81,43.8 L81,44.2 C79.8,42.3 77.9,40.8 75.5,40.6 L32.5,40.6 C30.1,40.8 28.2,42.3 27,44.2 L27,37 C27,33.7 29.7,31 33,31 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Front folder pocket with clean evenOdd keyhole vault cutout -->
+    <path
+        android:fillType="evenOdd"
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,47 C27,44.2 29.2,42 32,42 L76,42 C78.8,42 81,44.2 81,47 L81,70 C81,73.9 77.9,77 74,77 L34,77 C30.1,77 27,73.9 27,70 Z M54,53.8 A3.4,3.4 0 1,0 54.01,53.8 Z M52.4,59.4 L55.6,59.4 L56.3,64.4 C56.4,65.2 55.8,65.8 55.0,65.8 L53.0,65.8 C52.2,65.8 51.6,65.2 51.7,64.4 Z" />
+</vector>

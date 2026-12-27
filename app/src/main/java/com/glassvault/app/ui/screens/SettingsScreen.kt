@@ -99,6 +99,7 @@ fun SettingsScreen(
     state: VaultUiState,
     onOpenPermissionSettings: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onColorfulAccentsChange: (Boolean) -> Unit,
     onAppFontChange: (AppFont) -> Unit,
     onToggleShowHidden: (Boolean) -> Unit,
     onToggleEnhancedBlur: (Boolean) -> Unit
@@ -142,7 +143,7 @@ fun SettingsScreen(
             )
         }
 
-        // Theme & App Font Appearance Card
+        // Theme, Accent Style & App Font Appearance Card
         item(key = "theme_card", contentType = "card") {
             GlassSurfaceBox(
                 modifier = Modifier
@@ -191,6 +192,18 @@ fun SettingsScreen(
                         ThemeSegmentedSelector(
                             current = state.settings.themeMode,
                             onSelect = onThemeModeChange
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "Accent Style",
+                            color = palette.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
+                        )
+                        AccentStyleSegmentedSelector(
+                            useColorfulAccents = state.settings.useColorfulAccents,
+                            onSelect = onColorfulAccentsChange
                         )
                     }
 
@@ -526,6 +539,127 @@ private fun ThemeSegmentedSelector(
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentStyleSegmentedSelector(
+    useColorfulAccents: Boolean,
+    onSelect: (Boolean) -> Unit
+) {
+    val palette = GlassColors
+    val reducedMotion = LocalReducedMotion.current
+    val options = remember { listOf(true to "With Colors", false to "Without Colors") }
+    val selectedIdx = if (useColorfulAccents) 0 else 1
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(palette.segmentedTrack, CircleShape)
+            .border(1.dp, palette.cardBorder, CircleShape)
+            .padding(3.dp)
+    ) {
+        val segW = maxWidth / options.size
+        val thumbOffset by animateDpAsState(
+            targetValue = segW * selectedIdx,
+            animationSpec = if (reducedMotion) snap() else MotionTokens.dropletSpec(),
+            label = "accentThumbOffset"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                .width(segW)
+                .fillMaxHeight()
+                .shadow(
+                    elevation = 4.dp,
+                    shape = CircleShape,
+                    ambientColor = palette.ambientShadow,
+                    spotColor = palette.ambientShadow
+                )
+                .clip(CircleShape)
+                .background(if (palette.isDark) Color(0xFF2B2B2B) else Color(0xFFF8F9FA), CircleShape)
+                .border(
+                    1.dp,
+                    if (palette.isDark) Color(0x38FFFFFF) else Color(0xE6FFFFFF),
+                    CircleShape
+                )
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEach { (colorful, label) ->
+                val selected = colorful == useColorfulAccents
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelect(colorful) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (colorful) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-3).dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(VaultColors.ColorPhotos)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(VaultColors.ColorVideos)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(VaultColors.ColorDocuments)
+                                )
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-3).dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (palette.isDark) Color(0xFFE5E5E5) else Color(0xFF2B2F36))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (palette.isDark) Color(0xFF969696) else Color(0xFF6E7684))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (palette.isDark) Color(0xFF525252) else Color(0xFFB2B8C2))
+                                )
+                            }
+                        }
+                        Text(
+                            text = label,
+                            color = if (selected) palette.textPrimary else palette.textMuted,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

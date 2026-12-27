@@ -82,6 +82,14 @@ fun contrastTintFor(background: Color): Color =
 object VaultColors {
     val PhotoBackdrop = Color(0xFF050505)
 
+    // Vibrant iOS Translucent Category Accents (used when "With Colors" is selected)
+    val ColorPhotos = Color(0xFF38A1FF)
+    val ColorVideos = Color(0xFFC04CFD)
+    val ColorDocuments = Color(0xFFF43F5E)
+    val ColorAudio = Color(0xFF6366F1)
+    val ColorCache = Color(0xFFFB923C)
+    val ColorSuccess = Color(0xFF10B981)
+
     // Titanium Grey Theme (Main / Light mode)
     val LightStudio = GlassPalette(
         isDark = false,
@@ -196,6 +204,7 @@ object VaultColors {
 }
 
 val LocalEnhancedBlur = staticCompositionLocalOf { false }
+val LocalColorfulAccents = staticCompositionLocalOf { true }
 val LocalGlassPalette = staticCompositionLocalOf { VaultColors.LightStudio }
 
 val GlassColors: GlassPalette
@@ -273,6 +282,7 @@ private fun animatePalette(target: GlassPalette): GlassPalette {
 fun GlassVaultTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     appFont: AppFont = AppFont.SF_PRO_TEXT,
+    useColorfulAccents: Boolean = true,
     enhancedBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -283,7 +293,21 @@ fun GlassVaultTheme(
         ThemeMode.SYSTEM -> systemDark
     }
     val reducedMotion = rememberReducedMotion()
-    val rawPalette = if (isDark) VaultColors.ObsidianDark else VaultColors.LightStudio
+    val basePalette = if (isDark) VaultColors.ObsidianDark else VaultColors.LightStudio
+    val rawPalette = if (useColorfulAccents) {
+        basePalette.copy(
+            accentPrimary = VaultColors.ColorPhotos,
+            accentSuccess = VaultColors.ColorSuccess,
+            accentDanger = VaultColors.ColorDocuments,
+            catPhotos = VaultColors.ColorPhotos,
+            catAudio = VaultColors.ColorAudio,
+            catVideos = VaultColors.ColorVideos,
+            catDocuments = VaultColors.ColorDocuments,
+            catCache = VaultColors.ColorCache
+        )
+    } else {
+        basePalette
+    }
     val palette = if (reducedMotion) rawPalette else animatePalette(rawPalette)
     val appTypography = buildAppTypography(appFont)
 
@@ -298,9 +322,9 @@ fun GlassVaultTheme(
     val colorScheme = if (isDark) {
         darkColorScheme(
             primary = palette.accentPrimary,
-            onPrimary = Color(0xFF0A0A0A),
+            onPrimary = contrastTintFor(palette.accentPrimary),
             secondary = palette.catAudio,
-            onSecondary = Color(0xFF0A0A0A),
+            onSecondary = contrastTintFor(palette.catAudio),
             background = palette.canvas,
             onBackground = palette.textPrimary,
             surface = palette.cardBg,
@@ -327,6 +351,7 @@ fun GlassVaultTheme(
 
     CompositionLocalProvider(
         LocalEnhancedBlur provides enhancedBlur,
+        LocalColorfulAccents provides useColorfulAccents,
         LocalReducedMotion provides reducedMotion,
         LocalGlassPalette provides palette
     ) {

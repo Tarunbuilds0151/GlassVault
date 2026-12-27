@@ -72,7 +72,8 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
                 }.getOrDefault(ThemeMode.SYSTEM),
                 appFont = runCatching {
                     AppFont.valueOf(prefs.getString("app_font", AppFont.SF_PRO_TEXT.name) ?: AppFont.SF_PRO_TEXT.name)
-                }.getOrDefault(AppFont.SF_PRO_TEXT)
+                }.getOrDefault(AppFont.SF_PRO_TEXT),
+                useColorfulAccents = prefs.getBoolean("colorful_accents", true)
             )
         )
     )
@@ -289,6 +290,11 @@ class StorageViewModel(application: Application) : AndroidViewModel(application)
     fun setAppFont(font: AppFont) {
         prefs.edit().putString("app_font", font.name).apply()
         _uiState.update { it.copy(settings = it.settings.copy(appFont = font)) }
+    }
+
+    fun setUseColorfulAccents(enabled: Boolean) {
+        prefs.edit().putBoolean("colorful_accents", enabled).apply()
+        _uiState.update { it.copy(settings = it.settings.copy(useColorfulAccents = enabled)) }
     }
 
     fun toggleTheme(isCurrentlyDark: Boolean) {

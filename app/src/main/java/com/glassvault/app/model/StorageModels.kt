@@ -104,5 +104,6 @@ data class AppSettings(
     val showHiddenFiles: Boolean = false,
     val enhancedGlassBlur: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val appFont: AppFont = AppFont.SF_PRO_TEXT
+    val appFont: AppFont = AppFont.SF_PRO_TEXT,
+    val useColorfulAccents: Boolean = true
 )
